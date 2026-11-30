@@ -1,5 +1,5 @@
 // ข้อมูลหน้าหนังสือและฟังก์ชันล้วน (ใช้ได้ทั้งเซิร์ฟเวอร์/เบราว์เซอร์ และทดสอบด้วย node ได้)
-import { DOC_TYPE_LABEL, URGENCY_LABEL, type BookStatus, type DocType, type FileKind, type SarabanRole, type Urgency } from "./types.ts";
+import { CATEGORY_LABEL, DOC_TYPE_LABEL, URGENCY_LABEL, isCategory, type BookStatus, type Category, type DocType, type FileKind, type SarabanRole, type Urgency } from "./types.ts";
 
 export type BookFile = { id: string; kind: FileKind; version: number; name: string; size_bytes: number; created_at: string };
 export type BookAction = {
@@ -11,6 +11,7 @@ export type BookRow = {
   id: string; year: number; receive_no: number; doc_no: string | null; doc_date: string | null; from_org: string;
   to_text: string | null; subject: string; doc_type: DocType; ref_text: string | null; detail: string | null; urgency: Urgency; secret: boolean; due_date: string | null;
   status: BookStatus; current_holder: string | null; holder_name: string | null; received_at: string; created_by: string | null;
+  category?: Category | null; closed_at?: string | null; closed_by?: string | null;
 };
 export type BookDetail = { book: BookRow; files: BookFile[]; actions: BookAction[]; recipients: BookRecipient[] };
 export type StaffOption = { id: string; name: string; saraban_role: SarabanRole; work_group: string | null };
@@ -37,7 +38,37 @@ export const ACTION_LABEL: Record<string, string> = {
   return: "ส่งคืนงานธุรการ",
   delete: "ลบ",
   upload: "แนบไฟล์",
+  archive: "จัดเก็บเข้าแฟ้ม",
+  reopen: "นำกลับมาดำเนินการ",
+  categorize: "กำหนดกลุ่มงาน",
 };
+
+/** ข้อความหมายเหตุของประวัติ: กำหนดกลุ่มงานเก็บรหัสกลุ่มไว้ แสดงเป็นชื่อ */
+export function actionNote(action: string, note: string | null): string | null {
+  if (action === "categorize" && isCategory(note)) return CATEGORY_LABEL[note];
+  return note;
+}
+
+const isoDate = (ts: string) => new Date(new Date(ts).getTime() + 7 * 3600_000).toISOString().slice(0, 10); // วันที่ตามเวลาไทย
+const plusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * วันที่ระบบจะจัดเก็บเข้าแฟ้มเอง (ตรงกับ saraban_auto_close_on ในฐานข้อมูล) — null = ยังไม่เข้าเงื่อนไข
+ * มอบผู้รับแล้ว อ่านครบทุกคน ไม่เคยนำกลับมาดำเนินการ: วันที่อ่านครบ + 7 หรือวันถัดจากวันกำหนด แล้วแต่ถึงก่อน
+ */
+export function autoCloseOn(
+  book: { status: BookStatus; due_date: string | null },
+  recipients: { read_at: string | null }[],
+  actions: { action: string }[],
+): string | null {
+  if (book.status !== "assigned" || recipients.length === 0 || recipients.some((r) => !r.read_at)) return null;
+  if (actions.some((a) => a.action === "reopen")) return null;
+  const lastRead = recipients.map((r) => isoDate(r.read_at!)).sort().at(-1)!;
+  const week = plusDays(lastRead, 7);
+  const due = book.due_date ? plusDays(book.due_date, 1) : week;
+  const first = due < week ? due : week;
+  return first > lastRead ? first : lastRead;
+}
 
 export const FILE_KIND_LABEL: Record<FileKind, string> = {
   original: "ต้นฉบับ",

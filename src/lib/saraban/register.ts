@@ -1,5 +1,5 @@
 // ตรวจข้อมูลฟอร์มลงรับหนังสือ (ใช้ทั้งฝั่งเบราว์เซอร์ก่อนส่ง และใน server action ซ้ำอีกชั้น)
-import { DOC_TYPES, type DocType } from "./types.ts";
+import { DOC_TYPES, isCategory, type Category, type DocType } from "./types.ts";
 
 export type RegisterInput = {
   docNo: string;
@@ -14,6 +14,7 @@ export type RegisterInput = {
   docType: DocType;
   refText: string; // อ้างถึง
   detail: string; // รายละเอียด/สาระสำคัญ
+  category: Category | null; // กลุ่มงาน (แฟ้มจัดเก็บ) — หน้าลงรับบังคับเลือก
 };
 
 /** วันที่รูปแบบ YYYY-MM-DD ที่มีอยู่จริง (ปี ค.ศ. 1900–2600) */
@@ -45,6 +46,8 @@ export function parseRegisterInput(raw: unknown): { ok: true; input: RegisterInp
   if (typeof r.urgency !== "number" || !Number.isInteger(r.urgency) || r.urgency < 0 || r.urgency > 3) {
     return { ok: false, error: "ระดับความเร่งด่วนไม่ถูกต้อง" };
   }
+  if (r.category != null && !isCategory(r.category)) return { ok: false, error: "กลุ่มงานไม่ถูกต้อง" };
+  const category = r.category == null ? null : (r.category as Category);
   let receiveNo: number | null = null;
   if (r.receiveNo != null) {
     if (typeof r.receiveNo !== "number" || !Number.isInteger(r.receiveNo) || r.receiveNo < 1 || r.receiveNo > 999_999_999) {
@@ -54,7 +57,7 @@ export function parseRegisterInput(raw: unknown): { ok: true; input: RegisterInp
   }
   return {
     ok: true,
-    input: { docNo, docDate, fromOrg, toText, subject, urgency: r.urgency, secret: r.secret, dueDate, receiveNo, docType: docType as DocType, refText, detail },
+    input: { docNo, docDate, fromOrg, toText, subject, urgency: r.urgency, secret: r.secret, dueDate, receiveNo, docType: docType as DocType, refText, detail, category },
   };
 }
 
@@ -65,6 +68,7 @@ export function validateRegister(input: RegisterInput): Partial<Record<keyof Reg
   const e: Partial<Record<keyof RegisterInput, string>> = {};
   if (!input.fromOrg?.trim()) e.fromOrg = "กรุณากรอกหน่วยงานที่ส่ง";
   if (!input.subject?.trim()) e.subject = "กรุณากรอกเรื่อง";
+  if (!input.category) e.category = "กรุณาเลือกกลุ่มงาน (แฟ้มจัดเก็บ)";
   for (const k of Object.keys(MAX_LEN) as (keyof typeof MAX_LEN)[]) {
     if (!e[k] && (input[k] ?? "").trim().length > MAX_LEN[k]) e[k] = `ยาวเกิน ${MAX_LEN[k]} ตัวอักษร`;
   }

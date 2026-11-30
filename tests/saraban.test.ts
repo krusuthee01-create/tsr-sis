@@ -338,10 +338,11 @@ test("isIsoDate: รับเฉพาะวันที่มีจริงร
 
 test("validateRegister: ช่องบังคับ วันที่ ความด่วน และเลขรับ", () => {
   const ok = { docNo: "ศธ 0001/1", docDate: "2026-11-20", fromOrg: "สพป.ตัวอย่าง", toText: "", subject: "ทดสอบ", urgency: 0, secret: false, dueDate: "",
-    docType: "external" as const, refText: "", detail: "" };
+    docType: "external" as const, refText: "", detail: "", category: "budget" as const };
   assert.deepEqual(validateRegister(ok), {});
+  assert.ok(validateRegister({ ...ok, category: null }).category, "ต้องเลือกกลุ่มงาน");
   assert.deepEqual(validateRegister({ ...ok, receiveNo: 5 }), {});
-  const bad = validateRegister({ ...ok, fromOrg: "  ", subject: "", docDate: "2026-02-30", dueDate: "x", urgency: 4, receiveNo: 0 });
+  const bad = validateRegister({ ...ok, fromOrg: "  ", subject: "", docDate: "2026-02-30", dueDate: "x", urgency: 4, receiveNo: 0, category: "budget" });
   assert.deepEqual(Object.keys(bad).sort(), ["docDate", "dueDate", "fromOrg", "receiveNo", "subject", "urgency"]);
   assert.ok(validateRegister({ ...ok, urgency: 1.5 }).urgency);
   assert.ok(validateRegister({ ...ok, subject: "ก".repeat(1001) }).subject);
@@ -364,13 +365,16 @@ test("parseRegisterInput: ตรวจชนิดข้อมูลจริง
   if (r.ok) assert.deepEqual([r.input.toText, r.input.dueDate, r.input.receiveNo, r.input.docType, r.input.refText], ["", "", null, "external", ""]);
   for (const bad of [null, "x", 5, { ...ok, subject: 5 }, { ...ok, fromOrg: {} }, { ...ok, secret: "true" }, { ...ok, urgency: "1" },
     { ...ok, urgency: 4 }, { ...ok, urgency: 1.5 }, { ...ok, receiveNo: "3" }, { ...ok, receiveNo: 0 }, { ...ok, docDate: [] },
-    { ...ok, docType: "bogus" }, { ...ok, refText: 3 }, { ...ok, detail: {} }]) {
+    { ...ok, docType: "bogus" }, { ...ok, refText: 3 }, { ...ok, detail: {} }, { ...ok, category: "bogus" }, { ...ok, category: 1 }]) {
     const x = parseRegisterInput(bad);
     assert.equal(x.ok, false, JSON.stringify(bad));
     if (!x.ok) assert.ok(x.error.length > 0);
   }
   const n = parseRegisterInput({ ...ok, receiveNo: 7, docType: "internal", refText: "ศธ 1/2", detail: "สาระ" });
   assert.ok(n.ok && n.input.receiveNo === 7 && n.input.docType === "internal" && n.input.refText === "ศธ 1/2");
+  assert.ok(r.ok && r.input.category === null, "ไม่ส่งกลุ่มงาน = null");
+  const c = parseRegisterInput({ ...ok, category: "academic" });
+  assert.ok(c.ok && c.input.category === "academic");
 });
 
 // ---------- หน้าหนังสือ (Task 7) ----------

@@ -17,7 +17,7 @@ export const STATUS_LABEL: Record<BookStatus, string> = {
   proposed: "เสนอ ผอ.",
   endorsed: "มอบหัวหน้า",
   assigned: "มอบหมายแล้ว",
-  closed: "ปิดเรื่อง",
+  closed: "จัดเก็บแล้ว",
 };
 
 export const ROLE_LABEL: Record<SarabanRole, string> = {
@@ -43,3 +43,17 @@ export const FILE_KINDS: readonly FileKind[] = ["original", "stamped", "attachme
 
 /** ขนาด PDF สูงสุดที่รับ */
 export const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
+
+/** กลุ่มงาน = หมวดแฟ้มจัดเก็บ (โครงสร้างการบริหารสถานศึกษา 4 กลุ่มงาน + อื่น ๆ) */
+export type Category = "academic" | "budget" | "personnel" | "general" | "other";
+export const CATEGORIES: readonly Category[] = ["academic", "budget", "personnel", "general", "other"];
+export const CATEGORY_LABEL: Record<Category, string> = {
+  academic: "วิชาการ",
+  budget: "งบประมาณ",
+  personnel: "บุคคล",
+  general: "บริหารทั่วไป",
+  other: "อื่น ๆ",
+};
+export function isCategory(v: unknown): v is Category {
+  return typeof v === "string" && (CATEGORIES as readonly string[]).includes(v);
+}
