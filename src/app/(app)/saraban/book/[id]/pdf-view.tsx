@@ -16,7 +16,9 @@ export function PdfView({ fileId, title }: { fileId: string; title: string }) {
     setInline(nav.pdfViewerEnabled !== false && !matchMedia("(pointer: coarse)").matches);
   }, []);
   if (inline === null) return <div className="h-[60dvh] w-full rounded-xl border border-line bg-slate-50" />;
-  if (inline) return <iframe src={url} title={title} className="h-[60dvh] w-full rounded-xl border border-line bg-slate-50 xl:h-[82vh]" />;
+  // ?view=1: คนละ cache key กับลิงก์ "เปิด PDF" — คำตอบเดิมที่เบราว์เซอร์เก็บไว้แบบ immutable (1 ปี) ตอนผ่าน proxy
+  // ที่ส่ง X-Frame-Options: DENY ทำให้ iframe ขึ้น "ปฏิเสธการเชื่อมต่อ" ต่อไปแม้เซิร์ฟเวอร์แก้แล้ว
+  if (inline) return <iframe src={`${url}?view=1`} title={title} className="h-[60dvh] w-full rounded-xl border border-line bg-slate-50 xl:h-[82vh]" />;
   return <PdfPages url={url} title={title} />;
 }
 
