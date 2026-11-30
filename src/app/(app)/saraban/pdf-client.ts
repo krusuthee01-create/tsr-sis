@@ -132,7 +132,11 @@ export async function prepareEndorsement(
     import("pdf-lib"),
   ]);
   const res = await fetch(withBase("/saraban/api/file/" + fileId)).catch(() => null);
-  if (!res?.ok) throw new Error("โหลดไฟล์หนังสือไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
+  if (!res) throw new Error("โหลดไฟล์หนังสือไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
+  if (!res.ok) {
+    const j = (await res.json().catch(() => null)) as { error?: string; reason?: string } | null;
+    throw new Error(j?.reason ? `${j.error ?? "โหลดไฟล์หนังสือไม่สำเร็จ"}: ${j.reason}` : "โหลดไฟล์หนังสือไม่สำเร็จ ลองใหม่อีกครั้ง");
+  }
   const bytes = new Uint8Array(await res.arrayBuffer());
   let doc;
   try {

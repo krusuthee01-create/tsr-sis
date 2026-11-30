@@ -5,38 +5,34 @@ import { withBase } from "@/lib/base-path";
 import { openPdf, type PdfDoc } from "./placement-picker";
 
 /**
- * แสดงไฟล์หนังสือ: คอมพิวเตอร์ใช้ตัวแสดง PDF ของเบราว์เซอร์ (iframe)
- * มือถือ/แท็บเล็ต (Chrome Android ไม่แสดง PDF ใน iframe, iPhone แสดงแค่หน้าแรก) วาดทุกหน้าด้วย pdf.js
+ * แสดงไฟล์หนังสือ: วาดทุกหน้าด้วย pdf.js ทุกอุปกรณ์
+ * (ไม่ใช้ iframe: เว็บจริงอยู่หลัง Caddy ที่ส่ง X-Frame-Options: DENY ทุกหน้า และ Chrome Android/iPhone แสดง PDF ใน iframe ไม่ได้)
+ * ซูม/ดาวน์โหลดใช้ปุ่ม "เปิด PDF" (แท็บใหม่)
  */
 export function PdfView({ fileId, title }: { fileId: string; title: string }) {
-  const url = withBase(`/saraban/api/file/${fileId}`);
-  const [inline, setInline] = useState<boolean | null>(null);
-  useEffect(() => {
-    const nav = navigator as Navigator & { pdfViewerEnabled?: boolean };
-    setInline(nav.pdfViewerEnabled !== false && !matchMedia("(pointer: coarse)").matches);
-  }, []);
-  if (inline === null) return <div className="h-[60dvh] w-full rounded-xl border border-line bg-slate-50" />;
-  if (inline) return <iframe src={url} title={title} className="h-[60dvh] w-full rounded-xl border border-line bg-slate-50 xl:h-[82vh]" />;
-  return <PdfPages url={url} title={title} />;
+  return <PdfPages url={withBase(`/saraban/api/file/${fileId}`)} title={title} />;
 }
 
 function PdfPages({ url, title }: { url: string; title: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PdfDoc | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     let opened: PdfDoc | null = null;
     setDoc(null);
-    setFailed(false);
+    setFailed(null);
     (async () => {
       const res = await fetch(url);
-      if (!res.ok) throw new Error(String(res.status));
+      if (!res.ok) {
+        const j = (await res.json().catch(() => null)) as { error?: string; reason?: string } | null;
+        throw new Error([j?.error, j?.reason].filter(Boolean).join(": ") || `โหลดไฟล์ไม่สำเร็จ (${res.status})`);
+      }
       const d = await openPdf(new Uint8Array(await res.arrayBuffer()));
       opened = d;
       if (alive) setDoc(d); else d.destroy();
-    })().catch((e) => { console.error("saraban pdf view", e); if (alive) setFailed(true); });
+    })().catch((e) => { console.error("saraban pdf view", e); if (alive) setFailed(e instanceof Error ? e.message : "แสดงหน้าเอกสารไม่ได้"); });
     return () => { alive = false; opened?.destroy().catch(() => {}); };
   }, [url]);
 
@@ -70,7 +66,7 @@ function PdfPages({ url, title }: { url: string; title: string }) {
     return () => { alive = false; tasks.forEach((t) => t.cancel()); };
   }, [doc, title]);
 
-  if (failed) return <p className="rounded-xl bg-slate-50 px-3 py-6 text-center text-muted">แสดงหน้าเอกสารไม่ได้ กด &quot;เปิด PDF&quot; เพื่อดูไฟล์</p>;
+  if (failed) return <p className="rounded-xl bg-amber-50 px-3 py-6 text-center text-amber-900" role="alert">{failed}</p>;
   return (
     <div className="flex flex-col gap-3">
       {!doc && <p className="rounded-xl bg-slate-50 px-3 py-10 text-center text-muted">กำลังแสดงหน้าเอกสาร…</p>}
