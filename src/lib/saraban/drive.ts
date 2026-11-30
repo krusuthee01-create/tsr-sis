@@ -298,3 +298,92 @@ export async function writeFakeUpload(id: string, data: Uint8Array): Promise<Dri
   await writeFile(join(dir, `${id}.json`), JSON.stringify(meta));
   return meta;
 }
+
+// ---------- แฟ้มจัดเก็บ: ย้ายไฟล์ของหนังสือที่ดำเนินการเสร็จแล้วไปโฟลเดอร์ แฟ้มจัดเก็บ/ปี/กลุ่มงาน ----------
+
+export const ARCHIVE_FOLDER_NAME = "แฟ้มจัดเก็บ (เอกสารที่ดำเนินการแล้ว)";
+const ARCHIVE_CATEGORY_NAME: Record<string, string> = {
+  academic: "1 กลุ่มบริหารวิชาการ",
+  budget: "2 กลุ่มบริหารงบประมาณ",
+  personnel: "3 กลุ่มบริหารงานบุคคล",
+  general: "4 กลุ่มบริหารทั่วไป",
+  other: "5 อื่น ๆ",
+};
+
+/** ลำดับโฟลเดอร์จากโฟลเดอร์หลัก: แฟ้มจัดเก็บ → ปี → กลุ่มงาน (path ใช้เป็นคีย์ใน saraban_drive_folders) */
+export function archiveFolderSteps(year: number, category: string): { path: string; name: string }[] {
+  if (!Number.isInteger(year) || year < 2400 || year > 2700) throw new Error("ปีไม่ถูกต้อง");
+  const cat = ARCHIVE_CATEGORY_NAME[category] ? category : "other";
+  return [
+    { path: "archive", name: ARCHIVE_FOLDER_NAME },
+    { path: `archive/${year}`, name: `ปี ${year}` },
+    { path: `archive/${year}/${cat}`, name: ARCHIVE_CATEGORY_NAME[cat] },
+  ];
+}
+
+/** ชื่อไฟล์ในแฟ้มจัดเก็บ: นำหน้าด้วยเลขรับ เรียงตามเลขในโฟลเดอร์ได้ (ไม่เติมซ้ำถ้ามีอยู่แล้ว) */
+export function archivedFileName(receiveNo: number, year: number, name: string): string {
+  const prefix = `รับ ${String(receiveNo).padStart(4, "0")}-${year} `;
+  return name.startsWith(prefix) ? name : `${prefix}${name}`.slice(0, 250);
+}
+
+/** สร้างโฟลเดอร์ย่อย */
+export async function createFolder(name: string, parentId: string): Promise<string> {
+  assertFileId(parentId);
+  const dir = fakeDir();
+  if (dir) return `fake-${randomUUID()}`;
+  const res = await fetch(`${API}?fields=id&supportsAllDrives=true`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await getAccessToken()}`, "Content-Type": "application/json; charset=UTF-8" },
+    body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder", parents: [parentId] }),
+  });
+  if (!res.ok) throw new Error(`สร้างโฟลเดอร์ใน Google Drive ไม่สำเร็จ (${res.status})`);
+  return ((await res.json()) as { id: string }).id;
+}
+
+/** โฟลเดอร์ยังใช้ได้ (มีอยู่และไม่อยู่ในถังขยะ) */
+export async function folderUsable(id: string): Promise<boolean> {
+  assertFileId(id);
+  if (fakeDir()) return true;
+  const res = await fetch(`${API}/${id}?fields=id,trashed&supportsAllDrives=true`, {
+    headers: { Authorization: `Bearer ${await getAccessToken()}` },
+  });
+  if (!res.ok) return false;
+  return !((await res.json()) as { trashed?: boolean }).trashed;
+}
+
+/**
+ * ย้ายไฟล์ไปโฟลเดอร์ใหม่ (id ไฟล์เดิม ลิงก์/การอ้างอิงในระบบใช้ได้ต่อ) และเปลี่ยนชื่อได้
+ * ไม่พบไฟล์ (ถูกลบไปจาก Drive แล้ว) ถือว่าสำเร็จ — ไม่มีอะไรต้องย้าย
+ */
+export async function moveFile(id: string, toFolderId: string, newName?: string): Promise<"moved" | "missing"> {
+  assertFileId(id);
+  assertFileId(toFolderId);
+  const dir = fakeDir();
+  if (dir) {
+    const raw = await readFile(join(dir, `${id}.json`), "utf8").catch(() => null);
+    if (!raw) return "missing";
+    const meta = JSON.parse(raw) as DriveFileMeta;
+    meta.parents = [toFolderId];
+    if (newName) meta.name = newName;
+    await writeFile(join(dir, `${id}.json`), JSON.stringify(meta));
+    return "moved";
+  }
+  const token = await getAccessToken();
+  const cur = await fetch(`${API}/${id}?fields=parents&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${token}` } });
+  if (cur.status === 404) return "missing";
+  if (!cur.ok) throw new Error(`อ่านข้อมูลไฟล์จาก Drive ไม่สำเร็จ (${cur.status})`);
+  const parents = ((await cur.json()) as { parents?: string[] }).parents ?? [];
+  const q = new URLSearchParams({ supportsAllDrives: "true", fields: "id" });
+  if (!parents.includes(toFolderId)) q.set("addParents", toFolderId);
+  const remove = parents.filter((p) => p !== toFolderId);
+  if (remove.length) q.set("removeParents", remove.join(","));
+  const res = await fetch(`${API}/${id}?${q}`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8" },
+    body: JSON.stringify(newName ? { name: newName } : {}),
+  });
+  if (res.status === 404) return "missing";
+  if (!res.ok) throw new Error(`ย้ายไฟล์ใน Google Drive ไม่สำเร็จ (${res.status})`);
+  return "moved";
+}
