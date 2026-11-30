@@ -1,5 +1,6 @@
 // วาดตรารับ/คำเกษียนด้วย canvas (เฉพาะเบราว์เซอร์) คืนค่าเป็น PNG พื้นหลังโปร่งใส
 import QRCode from "qrcode";
+import { cleanSignatureCanvas } from "./signature-clean.ts";
 import { ENDORSEMENT_FOOTER_LINES, STAMP_SCALE } from "./stamp.ts";
 
 const INK = "#1d4ed8";
@@ -102,7 +103,9 @@ export async function drawReceiveStamp(lines: string[], qrUrl: string): Promise<
  * คำเกษียน: ข้อความหลายบรรทัด ลายเซ็น ชื่อ วันที่ ชิดซ้ายทั้งหมด (แบบเกษียนด้วยมือของโรงเรียน)
  * เทียบจากหนังสือจริง: Sarabun 10.5 pt บรรทัดห่าง 15 pt ลายเซ็นสูง ~24 pt · บรรทัดละไม่เกิน ~34 ตัว ยาวกว่านั้นขึ้นบรรทัดใหม่
  */
-export async function drawEndorsement(lines: string[], signature?: ImageBitmap): Promise<Uint8Array> {
+export async function drawEndorsement(lines: string[], rawSignature?: ImageBitmap): Promise<Uint8Array> {
+  // ตัดพื้น/กรอบที่ติดมากับไฟล์ลายเซ็น (เห็นเป็นกล่องบนหนังสือ) — เหลือเฉพาะหมึก
+  const signature = rawSignature ? cleanSignatureCanvas(rawSignature) : undefined;
   const family = fontFamily();
   const fs = 10.5, lh = 15, pad = 3, sigH = 26;
   await loadFont(family, fs, lines.join(" "));

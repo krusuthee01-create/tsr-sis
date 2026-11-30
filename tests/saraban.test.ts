@@ -805,3 +805,47 @@ test("endorsementPlacement: วางที่หน้าที่กำหน�
   assert.equal(endorsementPlacement(page, { width: 150, height: 60 }, 2, { pageIndex: 9 }).box.page, 1);
   assert.equal(endorsementPlacement(page, { width: 150, height: 60 }, 2).box.page, 0);
 });
+
+// ---- ลายเซ็น: ตัดพื้น/กรอบ เหลือเฉพาะหมึก (signature-clean) ----
+import { dropFrameLines, inkBox, keepInk } from "../src/lib/saraban/signature-clean.ts";
+
+function sigImage(w: number, h: number, paint: (x: number, y: number) => [number, number, number]): Uint8ClampedArray {
+  const d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [r, g, b] = paint(x, y);
+    const i = (y * w + x) * 4;
+    d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+  }
+  return d;
+}
+
+test("ลายเซ็น: พื้นขาว + กรอบเทาจาง หายไป เหลือหมึกน้ำเงิน และกรอบหมึกตัดชิด", () => {
+  const w = 40, h = 20;
+  const d = sigImage(w, h, (x, y) => {
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1) return [204, 204, 204]; // กรอบเทาจาง
+    if (y === 10 && x >= 10 && x <= 29) return [30, 60, 200]; // เส้นหมึกน้ำเงิน
+    return [250, 250, 250]; // พื้น
+  });
+  assert.ok(keepInk(d, w, h));
+  dropFrameLines(d, w, h);
+  assert.deepEqual(inkBox(d, w, h), { x: 10, y: 10, w: 20, h: 1 });
+  assert.equal(d[(0 * w + 0) * 4 + 3], 0); // มุมกรอบ โปร่งใส
+  assert.equal(d[(10 * w + 15) * 4 + 3], 255); // หมึก ทึบ
+});
+
+test("ลายเซ็น: กรอบสีเข้มรอบภาพถูกลบ แต่ลายเส้นด้านในคงอยู่", () => {
+  const w = 50, h = 30;
+  const d = sigImage(w, h, (x, y) => {
+    if (x === 1 || y === 1 || x === w - 2 || y === h - 2) return [20, 20, 20]; // กรอบดำ
+    if (x >= 15 && x <= 25 && y >= 12 && y <= 16) return [10, 10, 120]; // หมึก
+    return [255, 255, 255];
+  });
+  keepInk(d, w, h);
+  dropFrameLines(d, w, h);
+  assert.deepEqual(inkBox(d, w, h), { x: 15, y: 12, w: 11, h: 5 });
+});
+
+test("ลายเซ็น: ภาพที่ไม่มีหมึก (ขาวล้วน) คืน null", () => {
+  const d = sigImage(10, 10, () => [255, 255, 255]);
+  assert.equal(keepInk(d, 10, 10), null);
+});

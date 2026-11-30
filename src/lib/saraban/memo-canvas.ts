@@ -1,5 +1,6 @@
 // วาดบันทึกข้อความลง canvas แล้วรวมเป็น PDF (เฉพาะเบราว์เซอร์) — ใช้ภาพเพื่อให้สระ/วรรณยุกต์ไทยถูกต้องเหมือนตราประทับ
 import { PDFDocument } from "pdf-lib";
+import { cleanSignatureCanvas } from "./signature-clean.ts";
 import { layoutMemo, MEMO_FONT, MEMO_PAGE, type MemoInput, type MemoOp } from "./memo.ts";
 
 const PX = 2.5; // พิกเซลต่อ point (~180 dpi) คมพอสำหรับพิมพ์ ไฟล์ไม่ใหญ่
@@ -35,10 +36,12 @@ export async function renderMemo(m: MemoDoc, opts: { garudaUrl: string; signatur
   };
   const garuda = await loadImage(opts.garudaUrl).catch(() => null);
   const pages = layoutMemo({ ...m, hasSignature: !!opts.signature }, measure);
-  return pages.map((ops) => draw(ops, fam, garuda, opts.signature ?? null));
+  // ตัดพื้น/กรอบที่ติดมากับไฟล์ลายเซ็น — เหลือเฉพาะหมึก
+  const sig = opts.signature ? cleanSignatureCanvas(opts.signature) : null;
+  return pages.map((ops) => draw(ops, fam, garuda, sig));
 }
 
-function draw(ops: MemoOp[], fam: string, garuda: HTMLImageElement | null, signature: ImageBitmap | null): HTMLCanvasElement {
+function draw(ops: MemoOp[], fam: string, garuda: HTMLImageElement | null, signature: HTMLCanvasElement | ImageBitmap | null): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = Math.round(MEMO_PAGE.width * PX);
   c.height = Math.round(MEMO_PAGE.height * PX);
