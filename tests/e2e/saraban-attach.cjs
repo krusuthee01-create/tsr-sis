@@ -36,22 +36,19 @@ async function submit(p) {
   return p.url().split("/").pop();
 }
 
-/** ไฟล์ตัวอย่าง (ชื่อไทย นามสกุลตัวใหญ่) */
+/**
+ * ไฟล์ตัวอย่าง (ชื่อไทย นามสกุลตัวใหญ่) เป็นข้อมูลในหน่วยความจำ:
+ * Playwright ไม่เลือกไฟล์ (ไม่เกิด change) เมื่อพาธบนดิสก์มีอักษรไทย จึงส่ง {name, mimeType, buffer} แทน
+ */
 function makeFiles() {
-  fs.mkdirSync(DIR + "/att", { recursive: true });
-  const files = {
-    pdf: DIR + "/att/คำสั่ง ที่ 12.PDF",
-    xlsx: DIR + "/att/แบบรายงาน.xlsx",
-    png: DIR + "/att/ภาพ.png",
-    jpg: DIR + "/att/ภาพถ่าย.jpg",
-    exe: DIR + "/att/โปรแกรม.exe",
+  const pdf = fs.readFileSync(DIR + "/main.pdf");
+  return {
+    pdf: { name: "คำสั่ง ที่ 12.PDF", mimeType: "application/pdf", buffer: pdf },
+    xlsx: { name: "แบบรายงาน.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("PK\u0003\u0004 fake xlsx") },
+    png: { name: "ภาพ.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") },
+    jpg: { name: "ภาพถ่าย.jpg", mimeType: "image/jpeg", buffer: Buffer.from("ffd8ffe0", "hex") },
+    exe: { name: "โปรแกรม.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") },
   };
-  fs.copyFileSync(DIR + "/main.pdf", files.pdf);
-  fs.writeFileSync(files.xlsx, Buffer.from("PK\u0003\u0004 fake xlsx"));
-  fs.writeFileSync(files.png, Buffer.from("89504e470d0a1a0a", "hex"));
-  fs.writeFileSync(files.jpg, Buffer.from("ffd8ffe0", "hex"));
-  fs.writeFileSync(files.exe, Buffer.from("MZ"));
-  return files;
 }
 
 (async () => {
@@ -82,6 +79,49 @@ function makeFiles() {
   const hp = await head(pdfId);
   ok(hp[0] === 200 && hp[1] === "application/pdf" && hp[2].startsWith("inline;"), "PDF นามสกุลตัวใหญ่เปิดในเบราว์เซอร์");
   sql(`delete from saraban_actions where file_id in ('${xlsxId}','${pdfId}'); delete from saraban_files where id in ('${xlsxId}','${pdfId}')`);
+
+  // ---------- หน้าหนังสือ: เพิ่มสิ่งที่ส่งมาด้วยหลายไฟล์ ----------
+  const count = (id) => sql(`select count(*) from saraban_files where book_id = '${id}' and kind = 'attachment'`);
+  await c.goto(`${B}/saraban/book/${apiBook}`);
+  await c.setInputFiles("#saraban-add-attachments", [f.pdf, f.xlsx, f.png]);
+  await c.getByText("สิ่งที่ส่งมาด้วย (3)").waitFor({ timeout: 60000 });
+  for (const n of ["คำสั่ง ที่ 12.PDF", "แบบรายงาน.xlsx", "ภาพ.png"]) ok(await c.getByRole("link", { name: n }).isVisible(), `แสดงลิงก์ ${n}`);
+  ok(count(apiBook) === "3", "บันทึกสิ่งที่ส่งมาด้วย 3 ไฟล์");
+  await c.screenshot({ path: DIR + "/attach-card.png", fullPage: true });
+  // ชนิดไม่รองรับ: แจ้งเตือน ไม่อัปโหลด
+  await c.setInputFiles("#saraban-add-attachments", [f.exe]);
+  await c.getByText(/รองรับเฉพาะ/).first().waitFor();
+  ok(count(apiBook) === "3", "ไฟล์ .exe ถูกปฏิเสธ จำนวนไฟล์ยังเป็น 3");
+
+  // Drive ล้มกลางทาง: PUT ไฟล์ที่ 2 ล้มครั้งแรก → แสดงไฟล์ที่ล้ม + ลองใหม่ → สำเร็จ ไม่ซ้ำ
+  const retryBook = await submit(await register(c, "ทดสอบลองใหม่"));
+  let puts = 0;
+  await c.route("**/saraban/api/fake-drive/**", (route) => {
+    if (route.request().method() === "PUT" && ++puts === 2) return route.fulfill({ status: 500, body: "{}" });
+    return route.continue();
+  });
+  await c.setInputFiles("#saraban-add-attachments", [f.pdf, f.jpg, f.png]);
+  await c.getByRole("button", { name: "ลองใหม่" }).waitFor({ timeout: 60000 });
+  ok(await c.getByText("ภาพถ่าย.jpg").first().isVisible(), "แสดงชื่อไฟล์ที่อัปโหลดไม่สำเร็จ");
+  ok(count(retryBook) === "2", "ไฟล์ที่สำเร็จบันทึกแล้ว 2 ไฟล์");
+  await c.getByRole("button", { name: "ลองใหม่" }).click();
+  await c.getByText("สิ่งที่ส่งมาด้วย (3)").waitFor({ timeout: 60000 });
+  ok(count(retryBook) === "3", "ลองใหม่แล้วครบ 3 ไฟล์ ไม่ซ้ำ");
+  await c.unroute("**/saraban/api/fake-drive/**");
+
+  // ---------- หนังสือลับ: ครูที่ไม่ได้รับมอบหมายเปิดไฟล์ไม่ได้ · ครูไม่เห็นปุ่มเพิ่ม ----------
+  const secretBook = await submit(await register(c, "หนังสือลับมีสิ่งที่ส่งมาด้วย", { secret: true }));
+  await c.setInputFiles("#saraban-add-attachments", [f.png]);
+  await c.getByText("สิ่งที่ส่งมาด้วย (1)").waitFor({ timeout: 60000 });
+  const secretFile = sql(`select id from saraban_files where book_id = '${secretBook}' and kind = 'attachment'`);
+  const t2 = await login(b, "teacher2.test");
+  const st = await t2.evaluate(async (url) => (await fetch(url)).status, `${B}/saraban/api/file/${secretFile}`);
+  ok(st === 404, "ครูที่ไม่ได้รับมอบหมายเปิดไฟล์แนบของหนังสือลับไม่ได้ (404)");
+  const t = await login(b, "teacher.test");
+  const anyBook = sql("select b.id from saraban_books b join saraban_recipients r on r.book_id = b.id join staff s on s.id = r.staff_id where s.email = 'teacher.test@users.tsr-sis.local' limit 1");
+  await t.goto(`${B}/saraban/book/${anyBook}`);
+  await t.getByText("ผู้รับ").first().waitFor();
+  ok((await t.locator("#saraban-add-attachments").count()) === 0, "ครูไม่เห็นปุ่มเพิ่มไฟล์ที่ส่งมาด้วย");
 
   await b.close();
   console.log("✅ ผ่าน");

@@ -14,15 +14,17 @@ import { attachPdf, readPdf } from "../../pdf-client";
 import { EndorsePanel, Sheet, type Me } from "./endorse-panel";
 import { PdfView } from "./pdf-view";
 import { ArchivePanel } from "./archive-panel";
+import { AttachmentsCard } from "./attachments-card";
 
 const URGENCY_TONE = { 0: "gray", 1: "amber", 2: "amber", 3: "red" } as const;
 
-export function BookView({ detail, me, staff, presets, schoolName }: {
-  detail: BookDetail; me: Me; staff: StaffOption[]; presets: Preset[]; schoolName: string;
+export function BookView({ detail, me, staff, presets, schoolName, canAttach }: {
+  detail: BookDetail; me: Me; staff: StaffOption[]; presets: Preset[]; schoolName: string; canAttach: boolean;
 }) {
   const router = useRouter();
   const { book, files, actions, recipients } = detail;
   const latest = latestFile(files);
+  const bookFiles = files.filter((f) => f.kind !== "attachment");
   const nameOf = useMemo(() => new Map(staff.map((s) => [s.id, s.name])), [staff]);
   const isOffice = me.role === "director" || me.role === "clerk";
   const mine = recipients.find((r) => r.staff_id === me.id);
@@ -83,11 +85,11 @@ export function BookView({ detail, me, staff, presets, schoolName }: {
           {isOffice && latest?.kind !== "stamped" && (book.status === "registered" || (book.status === "proposed" && me.role === "director")) && (
             <Reattach stamp={{ schoolName, receiveNo: book.receive_no, year: book.year, receivedAt: book.received_at, bookId: book.id }} />
           )}
-          {files.length > 1 && (
+          {bookFiles.length > 1 && (
             <details className="text-sm">
-              <summary className="flex min-h-11 cursor-pointer items-center font-semibold">ไฟล์ทั้งหมด ({files.length})</summary>
+              <summary className="flex min-h-11 cursor-pointer items-center font-semibold">ไฟล์ทั้งหมด ({bookFiles.length})</summary>
               <ul className="flex flex-col gap-1">
-                {[...files].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((f) => (
+                {[...bookFiles].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((f) => (
                   <li key={f.id}>
                     <a href={withBase(`/saraban/api/file/${f.id}`)} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-1.5 text-navy-700 underline">
                       <FilePdf size={18} /> {FILE_KIND_LABEL[f.kind]} รุ่น {f.version}
@@ -98,6 +100,7 @@ export function BookView({ detail, me, staff, presets, schoolName }: {
             </details>
           )}
         </Card>
+        <AttachmentsCard bookId={book.id} files={files} canAttach={canAttach} />
       </div>
 
       <div className="flex min-w-0 flex-col gap-4 xl:col-start-2 xl:row-start-2">

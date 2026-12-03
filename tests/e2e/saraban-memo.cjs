@@ -66,6 +66,7 @@ const png = (pdf, out) => execSync(`pdftoppm -png -r 60 -singlefile "${pdf}" "${
   await k.getByText("2 หน้า").waitFor();
   await k.fill("#fromOrg", "สำนักงานเขตพื้นที่การศึกษาทดสอบ");
   await k.fill("#subject", "ทดสอบวางตรารับ");
+  await k.locator("input[name=category]").first().check();
   await k.getByRole("button", { name: /เลือกตำแหน่ง/ }).click();
   const area = k.getByRole("application", { name: /แตะเพื่อวางตรารับ/ });
   await area.waitFor();

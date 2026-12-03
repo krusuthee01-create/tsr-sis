@@ -26,6 +26,7 @@ const FAKE = process.env.SARABAN_DRIVE_FAKE_DIR || "/tmp/saraban-fake";
   await p.getByText("4 หน้า").waitFor();
   await p.fill("#fromOrg", "สำนักงานเขตพื้นที่การศึกษาทดสอบ");
   await p.fill("#subject", "หนังสือ 4 หน้า (ทดสอบเลือกหน้า)");
+  await p.locator("input[name=category]").first().check();
   await p.getByRole("button", { name: "ลงรับ", exact: true }).click();
   await p.waitForURL(/\/saraban\/book\//, { timeout: 60000 });
   const bookId = p.url().split("/").pop();

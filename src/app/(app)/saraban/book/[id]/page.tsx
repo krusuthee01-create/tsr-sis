@@ -36,6 +36,8 @@ export default async function BookPage({ params }: { params: Promise<{ id: strin
   }
 
   const b = detail.book;
+  // เพิ่มสิ่งที่ส่งมาด้วยได้หรือไม่ (ผอ./ธุรการ ทุกสถานะ · ผู้เขียนบันทึกข้อความขณะลงรับ)
+  const { data: canAttach } = await sb.rpc("saraban_can_upload", { p_book: b.id, p_kind: "attachment" });
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader title={`หนังสือรับที่ ${b.receive_no}/${b.year}`} module="saraban" back="/saraban" help={sarabanHelp(profile.saraban_role)}
@@ -52,6 +54,7 @@ export default async function BookPage({ params }: { params: Promise<{ id: strin
         staff={(staffRes.data ?? []) as StaffOption[]}
         presets={(presetRes.data ?? []) as Preset[]}
         schoolName={settings?.school_name ?? "โรงเรียนอนุบาลเทพสุนทรินทร์"}
+        canAttach={canAttach === true}
       />
     </div>
   );
