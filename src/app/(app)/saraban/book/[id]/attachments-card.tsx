@@ -63,7 +63,7 @@ export function AttachmentsCard({ bookId, files, canAttach }: { bookId: string; 
             <li key={f.id} className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-slate-50">
               <FileIcon name={f.name} />
               <div className="min-w-0 flex-1">
-                <a href={withBase(`/saraban/api/file/${f.id}`)} target="_blank" rel="noopener" className="block break-words font-semibold text-navy-700 underline-offset-2 hover:underline">{f.name}</a>
+                <a href={withBase(`/saraban/api/file/${f.id}`)} target="_blank" rel="noopener" className="flex min-h-11 items-center break-words font-semibold text-navy-700 underline-offset-2 hover:underline">{f.name}</a>
                 <span className="text-sm text-muted">{fmtSize(f.size_bytes)} · {formatThaiDateTime(f.created_at)}</span>
               </div>
             </li>

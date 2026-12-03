@@ -175,16 +175,17 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
     const spot = stamp?.custom ? spotFromBox(stamp.box, stamp.prepared.pages[stamp.box.page]) : undefined;
     const r = await attachPdf(pdf, { schoolName, receiveNo: res.receiveNo, year: res.year, receivedAt: res.receivedAt, bookId: res.id },
       (t) => setStep(`ได้เลขรับ ${no} · ${t}`), spot);
-    if (!r.ok) {
-      const what = r.stage === "upload" ? "อัปโหลดไฟล์ไม่สำเร็จ" : "ประทับตรารับไม่สำเร็จ";
-      toast(`ลงรับแล้ว เลขรับ ${no} แต่${what} (${r.error}) กรุณากด "แนบไฟล์อีกครั้ง" ในหน้าหนังสือ`, "error");
-      return go();
-    }
-    // สิ่งที่ส่งมาด้วย: ล้มเหลวไม่ทำให้การลงรับล้ม (เพิ่มอีกครั้งได้ในหน้าหนังสือ)
+    // สิ่งที่ส่งมาด้วย: ไม่ขึ้นกับไฟล์หนังสือ (เล่มมีแล้ว) ล้มเหลวไม่ทำให้การลงรับล้ม — เพิ่มอีกครั้งได้ในหน้าหนังสือ
     let extraFailed = 0;
     if (extras.length > 0) {
       const up = await uploadAttachments(res.id, extras, (d, n) => setStep(`ได้เลขรับ ${no} · กำลังอัปโหลดสิ่งที่ส่งมาด้วย ${d}/${n}`));
       extraFailed = up.failed.length;
+    }
+    const extraNote = extraFailed > 0 ? ` · แนบสิ่งที่ส่งมาด้วยไม่สำเร็จ ${extraFailed} ไฟล์` : "";
+    if (!r.ok) {
+      const what = r.stage === "upload" ? "อัปโหลดไฟล์ไม่สำเร็จ" : "ประทับตรารับไม่สำเร็จ";
+      toast(`ลงรับแล้ว เลขรับ ${no} แต่${what} (${r.error}) กรุณากด "แนบไฟล์อีกครั้ง" ในหน้าหนังสือ${extraNote}`, "error");
+      return go();
     }
     if (extraFailed > 0) toast(`ลงรับแล้ว เลขรับ ${no} แต่แนบสิ่งที่ส่งมาด้วยไม่สำเร็จ ${extraFailed} ไฟล์ กรุณาเพิ่มอีกครั้งในหน้าหนังสือ`, "error");
     else if (!r.stamped) toast(`ลงรับแล้ว เลขรับ ${no} — ไฟล์ PDF ถูกล็อกไว้ จึงประทับตรารับลงไฟล์ไม่ได้ (เก็บต้นฉบับไว้แล้ว)`, "info");

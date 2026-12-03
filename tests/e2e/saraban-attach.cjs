@@ -87,6 +87,8 @@ function makeFiles() {
   await c.getByText("สิ่งที่ส่งมาด้วย (3)").waitFor({ timeout: 60000 });
   for (const n of ["คำสั่ง ที่ 12.PDF", "แบบรายงาน.xlsx", "ภาพ.png"]) ok(await c.getByRole("link", { name: n }).isVisible(), `แสดงลิงก์ ${n}`);
   ok(count(apiBook) === "3", "บันทึกสิ่งที่ส่งมาด้วย 3 ไฟล์");
+  const linkBox = await c.getByRole("link", { name: "แบบรายงาน.xlsx" }).boundingBox();
+  ok(linkBox.height >= 44, `ลิงก์ไฟล์แตะง่าย สูง ${Math.round(linkBox.height)}px (≥ 44)`);
   await c.screenshot({ path: DIR + "/attach-card.png", fullPage: true });
   // ชนิดไม่รองรับ: แจ้งเตือน ไม่อัปโหลด
   await c.setInputFiles("#saraban-add-attachments", [f.exe]);
@@ -119,6 +121,33 @@ function makeFiles() {
   ok(count(withAtt) === "1", "ลงรับแล้วมีสิ่งที่ส่งมาด้วย 1 ไฟล์ (ภาพถ่าย.jpg)");
   ok(sql(`select name from saraban_files where book_id = '${withAtt}' and kind = 'attachment'`) === "ภาพถ่าย.jpg", "ชื่อไฟล์ภาษาไทยถูกต้อง");
   await c.screenshot({ path: DIR + "/attach-register.png", fullPage: true });
+
+  // ---------- ไฟล์หนังสืออัปโหลดไม่สำเร็จ: สิ่งที่ส่งมาด้วยที่เลือกไว้ต้องไม่หาย ----------
+  await register(c, "ไฟล์หลักล้มแต่มีสิ่งที่ส่งมาด้วย", { attachments: [f.jpg] });
+  await c.getByText("ภาพถ่าย.jpg").first().waitFor();
+  let firstPut = true;
+  await c.route("**/saraban/api/fake-drive/**", (route) => {
+    if (route.request().method() === "PUT" && firstPut) { firstPut = false; return route.fulfill({ status: 500, body: "{}" }); }
+    return route.continue();
+  });
+  const mainFail = await submit(c);
+  await c.unroute("**/saraban/api/fake-drive/**");
+  ok(sql(`select count(*) from saraban_files where book_id = '${mainFail}' and kind = 'original'`) === "0", "จำลอง: ไฟล์หนังสืออัปโหลดไม่สำเร็จ");
+  ok(count(mainFail) === "1", "สิ่งที่ส่งมาด้วยยังบันทึกแม้ไฟล์หนังสือล้ม");
+
+  // ---------- เพิ่มหลังจัดเก็บเข้าแฟ้มแล้ว: ไฟล์ใหม่ต้องย้ายเข้าแฟ้มบน Drive ด้วย ----------
+  const archBook = await submit(await register(c, "จัดเก็บแล้วค่อยแนบ"));
+  await c.getByRole("button", { name: "จัดเก็บเข้าแฟ้ม" }).click();
+  const until = async (q, want, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await new Promise((r) => setTimeout(r, 500))) if (sql(q) === want) return true; return false; };
+  ok(await until(`select (drive_archived_at is not null)::text from saraban_books where id = '${archBook}'`, "true"), "จัดเก็บและย้ายไฟล์เข้าแฟ้มบน Drive แล้ว");
+  await c.goto(`${B}/saraban/book/${archBook}`);
+  await c.setInputFiles("#saraban-add-attachments", [f.png]);
+  await c.getByText("สิ่งที่ส่งมาด้วย (1)").waitFor({ timeout: 60000 });
+  const lateDrive = sql(`select drive_file_id from saraban_files where book_id = '${archBook}' and kind = 'attachment'`);
+  const lateName = async () => JSON.parse(fs.readFileSync(`${FAKE()}/${lateDrive}.json`, "utf8")).name;
+  let moved = false;
+  for (const t0 = Date.now(); Date.now() - t0 < 30000 && !moved; await new Promise((r) => setTimeout(r, 500))) moved = (await lateName()).startsWith("รับ ");
+  ok(moved, `ไฟล์ที่แนบหลังจัดเก็บถูกย้ายเข้าแฟ้ม (${await lateName()})`);
 
   // ---------- หนังสือลับ: ครูที่ไม่ได้รับมอบหมายเปิดไฟล์ไม่ได้ · ครูไม่เห็นปุ่มเพิ่ม ----------
   const secretBook = await submit(await register(c, "หนังสือลับมีสิ่งที่ส่งมาด้วย", { secret: true }));
