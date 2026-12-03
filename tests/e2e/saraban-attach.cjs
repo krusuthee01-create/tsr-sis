@@ -109,6 +109,17 @@ function makeFiles() {
   ok(count(retryBook) === "3", "ลองใหม่แล้วครบ 3 ไฟล์ ไม่ซ้ำ");
   await c.unroute("**/saraban/api/fake-drive/**");
 
+  // ---------- ลงรับพร้อมสิ่งที่ส่งมาด้วย: เลือก 2 เอาออก 1 ----------
+  await register(c, "ลงรับพร้อมสิ่งที่ส่งมาด้วย", { attachments: [f.pdf, f.jpg] });
+  await c.getByText("ภาพถ่าย.jpg").first().waitFor();
+  await c.getByRole("button", { name: `เอา ${f.pdf.name} ออก` }).click();
+  ok((await c.getByRole("button", { name: `เอา ${f.pdf.name} ออก` }).count()) === 0, "เอาไฟล์ที่เลือกออกได้ก่อนลงรับ");
+  const withAtt = await submit(c);
+  await c.getByText("สิ่งที่ส่งมาด้วย (1)").waitFor({ timeout: 60000 });
+  ok(count(withAtt) === "1", "ลงรับแล้วมีสิ่งที่ส่งมาด้วย 1 ไฟล์ (ภาพถ่าย.jpg)");
+  ok(sql(`select name from saraban_files where book_id = '${withAtt}' and kind = 'attachment'`) === "ภาพถ่าย.jpg", "ชื่อไฟล์ภาษาไทยถูกต้อง");
+  await c.screenshot({ path: DIR + "/attach-register.png", fullPage: true });
+
   // ---------- หนังสือลับ: ครูที่ไม่ได้รับมอบหมายเปิดไฟล์ไม่ได้ · ครูไม่เห็นปุ่มเพิ่ม ----------
   const secretBook = await submit(await register(c, "หนังสือลับมีสิ่งที่ส่งมาด้วย", { secret: true }));
   await c.setInputFiles("#saraban-add-attachments", [f.png]);
