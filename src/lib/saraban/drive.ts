@@ -228,7 +228,8 @@ export async function ensureFolder(accessToken: string, existingId?: string | nu
 export async function createUploadSession(opts: {
   name: string;
   size: number;
-  mime: "application/pdf";
+  /** ชนิดไฟล์ที่ผ่านการตรวจแล้ว (ไฟล์หลัก = application/pdf, สิ่งที่ส่งมาด้วย = ตาม attachments.ts) */
+  mime: string;
   origin: string;
   appProperties: { bookId: string; kind: string; uploader: string };
 }): Promise<string> {

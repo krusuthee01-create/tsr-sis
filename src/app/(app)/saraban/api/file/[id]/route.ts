@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { DriveSetupError, streamFile } from "@/lib/saraban/drive";
+import { fileHeaders } from "@/lib/saraban/attachments";
 
 /** สาเหตุที่พบบ่อยเมื่อดึงไฟล์จาก Drive (แสดงผู้ใช้/ผู้ดูแล) */
 const DRIVE_STATUS_TEXT: Record<number, string> = {
@@ -42,10 +43,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "เปิดไฟล์จาก Google Drive ไม่สำเร็จ", reason }, { status: 502 });
   }
 
+  // PDF/ภาพเปิดในเบราว์เซอร์ · Word/Excel (สิ่งที่ส่งมาด้วย) ดาวน์โหลด
+  const { contentType, disposition } = fileHeaders(file.name);
   const headers = new Headers({
-    "Content-Type": "application/pdf",
+    "Content-Type": contentType,
     "Cache-Control": "private, max-age=31536000, immutable",
-    "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
     "X-Content-Type-Options": "nosniff",
   });
   // fetch คลายการบีบอัดให้แล้ว: content-length ของต้นทางเป็นขนาดก่อนคลาย จึงคัดลอกเฉพาะเมื่อไม่ได้บีบอัด

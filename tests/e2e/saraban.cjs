@@ -81,6 +81,8 @@ async function register(page, file, subject, secret) {
   await page.fill("#fromOrg", "สำนักงานเขตพื้นที่การศึกษาทดสอบ");
   await page.fill("#subject", subject);
   if (secret) await page.getByText("หนังสือลับ", { exact: true }).click();
+  // กลุ่มงาน (แฟ้มจัดเก็บ) บังคับเลือก — ระบบแนะนำให้ได้แต่ไม่เสมอไป
+  await page.locator("input[name=category]").first().check();
   await page.getByRole("button", { name: "ลงรับ", exact: true }).click();
   await page.waitForURL(/\/sis\/saraban\/book\//, { timeout: 60000 });
   return page.url().split("/").pop();
