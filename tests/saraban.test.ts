@@ -853,3 +853,34 @@ test("ลายเซ็น: ภาพที่ไม่มีหมึก (ข�
   const d = sigImage(10, 10, () => [255, 255, 255]);
   assert.equal(keepInk(d, 10, 10), null);
 });
+
+// ---------- สิ่งที่ส่งมาด้วย ----------
+import { attachmentMime, checkAttachments, fileHeaders, isAttachmentMime, ATTACH_MAX_FILES } from "../src/lib/saraban/attachments.ts";
+
+test("attachmentMime: นามสกุลตัวใหญ่/ชื่อไทยมีวรรค และชนิดที่ไม่รองรับ", () => {
+  assert.equal(attachmentMime("คำสั่ง ที่ 12.PDF"), "application/pdf");
+  assert.equal(attachmentMime("แบบรายงาน.xlsx"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  assert.equal(attachmentMime("ภาพ.JPeG"), "image/jpeg");
+  assert.equal(attachmentMime("ไฟล์.zip"), null);
+  assert.equal(attachmentMime("README"), null);
+  assert.equal(attachmentMime("x.pdf.exe"), null);
+  assert.equal(isAttachmentMime("application/msword"), true);
+  assert.equal(isAttachmentMime("application/zip"), false);
+});
+
+test("checkAttachments: จำนวน ขนาด ชนิด", () => {
+  assert.deepEqual(checkAttachments([{ name: "a.pdf", size: 10 }]), { ok: true });
+  const many = Array.from({ length: ATTACH_MAX_FILES + 1 }, (_, i) => ({ name: `${i}.pdf`, size: 1 }));
+  assert.equal(checkAttachments(many).ok, false);
+  const bad = checkAttachments([{ name: "a.pdf", size: 1 }, { name: "โปรแกรม.exe", size: 1 }]);
+  assert.ok(!bad.ok && bad.error.includes("โปรแกรม.exe"));
+  assert.equal(checkAttachments([{ name: "ว่าง.pdf", size: 0 }]).ok, false);
+  assert.equal(checkAttachments([{ name: "ใหญ่.pdf", size: 31 * 1024 * 1024 }]).ok, false);
+});
+
+test("fileHeaders: PDF/ภาพเปิดในเบราว์เซอร์ Word/Excel ดาวน์โหลด ไม่รู้จัก = PDF เดิม", () => {
+  assert.deepEqual(fileHeaders("รับ 0001-2569 หนังสือ.pdf"), { contentType: "application/pdf", disposition: "inline" });
+  assert.deepEqual(fileHeaders("ภาพ.png"), { contentType: "image/png", disposition: "inline" });
+  assert.deepEqual(fileHeaders("แบบฟอร์ม.docx").disposition, "attachment");
+  assert.deepEqual(fileHeaders("ไม่มีนามสกุล"), { contentType: "application/pdf", disposition: "inline" });
+});
