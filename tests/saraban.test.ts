@@ -884,3 +884,17 @@ test("fileHeaders: PDF/ภาพเปิดในเบราว์เซอร
   assert.deepEqual(fileHeaders("แบบฟอร์ม.docx").disposition, "attachment");
   assert.deepEqual(fileHeaders("ไม่มีนามสกุล"), { contentType: "application/pdf", disposition: "inline" });
 });
+
+import { runSequential } from "../src/lib/saraban/batch.ts";
+
+test("runSequential: ทำครบทุกรายการ เก็บรายการที่ล้ม ไม่ทำซ้ำรายการที่สำเร็จ", async () => {
+  const done: string[] = [];
+  const progress: number[] = [];
+  const r = await runSequential(["a", "b", "c"], async (x) => {
+    if (x === "b") throw new Error("Drive ขัดข้อง");
+    done.push(x);
+  }, (d) => progress.push(d));
+  assert.deepEqual(done, ["a", "c"]);
+  assert.deepEqual(r.failed, [{ item: "b", error: "Drive ขัดข้อง" }]);
+  assert.deepEqual(progress, [1, 2, 3]);
+});
