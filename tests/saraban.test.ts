@@ -338,10 +338,11 @@ test("isIsoDate: รับเฉพาะวันที่มีจริงร
 
 test("validateRegister: ช่องบังคับ วันที่ ความด่วน และเลขรับ", () => {
   const ok = { docNo: "ศธ 0001/1", docDate: "2026-11-20", fromOrg: "สพป.ตัวอย่าง", toText: "", subject: "ทดสอบ", urgency: 0, secret: false, dueDate: "",
-    docType: "external" as const, refText: "", detail: "" };
+    docType: "external" as const, refText: "", detail: "", category: "budget" as const };
   assert.deepEqual(validateRegister(ok), {});
+  assert.ok(validateRegister({ ...ok, category: null }).category, "ต้องเลือกกลุ่มงาน");
   assert.deepEqual(validateRegister({ ...ok, receiveNo: 5 }), {});
-  const bad = validateRegister({ ...ok, fromOrg: "  ", subject: "", docDate: "2026-02-30", dueDate: "x", urgency: 4, receiveNo: 0 });
+  const bad = validateRegister({ ...ok, fromOrg: "  ", subject: "", docDate: "2026-02-30", dueDate: "x", urgency: 4, receiveNo: 0, category: "budget" });
   assert.deepEqual(Object.keys(bad).sort(), ["docDate", "dueDate", "fromOrg", "receiveNo", "subject", "urgency"]);
   assert.ok(validateRegister({ ...ok, urgency: 1.5 }).urgency);
   assert.ok(validateRegister({ ...ok, subject: "ก".repeat(1001) }).subject);
@@ -364,13 +365,16 @@ test("parseRegisterInput: ตรวจชนิดข้อมูลจริง
   if (r.ok) assert.deepEqual([r.input.toText, r.input.dueDate, r.input.receiveNo, r.input.docType, r.input.refText], ["", "", null, "external", ""]);
   for (const bad of [null, "x", 5, { ...ok, subject: 5 }, { ...ok, fromOrg: {} }, { ...ok, secret: "true" }, { ...ok, urgency: "1" },
     { ...ok, urgency: 4 }, { ...ok, urgency: 1.5 }, { ...ok, receiveNo: "3" }, { ...ok, receiveNo: 0 }, { ...ok, docDate: [] },
-    { ...ok, docType: "bogus" }, { ...ok, refText: 3 }, { ...ok, detail: {} }]) {
+    { ...ok, docType: "bogus" }, { ...ok, refText: 3 }, { ...ok, detail: {} }, { ...ok, category: "bogus" }, { ...ok, category: 1 }]) {
     const x = parseRegisterInput(bad);
     assert.equal(x.ok, false, JSON.stringify(bad));
     if (!x.ok) assert.ok(x.error.length > 0);
   }
   const n = parseRegisterInput({ ...ok, receiveNo: 7, docType: "internal", refText: "ศธ 1/2", detail: "สาระ" });
   assert.ok(n.ok && n.input.receiveNo === 7 && n.input.docType === "internal" && n.input.refText === "ศธ 1/2");
+  assert.ok(r.ok && r.input.category === null, "ไม่ส่งกลุ่มงาน = null");
+  const c = parseRegisterInput({ ...ok, category: "academic" });
+  assert.ok(c.ok && c.input.category === "academic");
 });
 
 // ---------- หน้าหนังสือ (Task 7) ----------
@@ -804,4 +808,48 @@ test("endorsementPlacement: วางที่หน้าที่กำหน�
   assert.equal(endorsementPlacement(page, { width: 150, height: 60 }, 4, { side: "left", pageIndex: 3 }).box.page, 3);
   assert.equal(endorsementPlacement(page, { width: 150, height: 60 }, 2, { pageIndex: 9 }).box.page, 1);
   assert.equal(endorsementPlacement(page, { width: 150, height: 60 }, 2).box.page, 0);
+});
+
+// ---- ลายเซ็น: ตัดพื้น/กรอบ เหลือเฉพาะหมึก (signature-clean) ----
+import { dropFrameLines, inkBox, keepInk } from "../src/lib/saraban/signature-clean.ts";
+
+function sigImage(w: number, h: number, paint: (x: number, y: number) => [number, number, number]): Uint8ClampedArray {
+  const d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [r, g, b] = paint(x, y);
+    const i = (y * w + x) * 4;
+    d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+  }
+  return d;
+}
+
+test("ลายเซ็น: พื้นขาว + กรอบเทาจาง หายไป เหลือหมึกน้ำเงิน และกรอบหมึกตัดชิด", () => {
+  const w = 40, h = 20;
+  const d = sigImage(w, h, (x, y) => {
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1) return [204, 204, 204]; // กรอบเทาจาง
+    if (y === 10 && x >= 10 && x <= 29) return [30, 60, 200]; // เส้นหมึกน้ำเงิน
+    return [250, 250, 250]; // พื้น
+  });
+  assert.ok(keepInk(d, w, h));
+  dropFrameLines(d, w, h);
+  assert.deepEqual(inkBox(d, w, h), { x: 10, y: 10, w: 20, h: 1 });
+  assert.equal(d[(0 * w + 0) * 4 + 3], 0); // มุมกรอบ โปร่งใส
+  assert.equal(d[(10 * w + 15) * 4 + 3], 255); // หมึก ทึบ
+});
+
+test("ลายเซ็น: กรอบสีเข้มรอบภาพถูกลบ แต่ลายเส้นด้านในคงอยู่", () => {
+  const w = 50, h = 30;
+  const d = sigImage(w, h, (x, y) => {
+    if (x === 1 || y === 1 || x === w - 2 || y === h - 2) return [20, 20, 20]; // กรอบดำ
+    if (x >= 15 && x <= 25 && y >= 12 && y <= 16) return [10, 10, 120]; // หมึก
+    return [255, 255, 255];
+  });
+  keepInk(d, w, h);
+  dropFrameLines(d, w, h);
+  assert.deepEqual(inkBox(d, w, h), { x: 15, y: 12, w: 11, h: 5 });
+});
+
+test("ลายเซ็น: ภาพที่ไม่มีหมึก (ขาวล้วน) คืน null", () => {
+  const d = sigImage(10, 10, () => [255, 255, 255]);
+  assert.equal(keepInk(d, 10, 10), null);
 });

@@ -120,7 +120,7 @@ pg_restore --clean --if-exists --no-owner -d "<SUPABASE_DB_URL>" backup.dump
 ห้ามนำค่าลับลง git, LINE, อีเมล หรือเอกสารนี้ — เก็บในตัวจัดการรหัสผ่านของผู้ดูแลระบบ
 
 ### 6.1 ฐานข้อมูล
-1. Supabase › **SQL Editor** › รัน `supabase/migrations/0012_saraban.sql`, `0013_saraban_drive_oauth.sql`, `0014_saraban_school_practice.sql`, `0015_saraban_outgoing.sql` แล้ว `0016_saraban_memo.sql` (หลังไฟล์ก่อนหน้าทั้งหมด) ได้ตาราง สิทธิ์ และ bucket `signatures` (ลายเซ็น)
+1. Supabase › **SQL Editor** › รัน `supabase/migrations/0012_saraban.sql`, `0013_saraban_drive_oauth.sql`, `0014_saraban_school_practice.sql`, `0015_saraban_outgoing.sql`, `0016_saraban_memo.sql` แล้ว `0017_saraban_archive.sql` (หลังไฟล์ก่อนหน้าทั้งหมด — แฟ้มจัดเก็บ) ได้ตาราง สิทธิ์ และ bucket `signatures` (ลายเซ็น)
 2. ตรวจ: Supabase › **Storage** ต้องมี bucket `signatures` (Private)
 3. เลขที่หนังสือของโรงเรียน (ส่วนหน้าเลขหนังสือส่ง) ค่าเริ่มต้น `ศธ 04109.84` แก้ได้ที่ สารบรรณ › ตั้งค่า (ผอ./ธุรการ)
 
@@ -206,6 +206,9 @@ service account ไม่มีพื้นที่ Drive ของตัวเ
 2. `CRON_SECRET` = ข้อความสุ่มยาว ๆ เช่นผลของ `openssl rand -hex 32`
    Vercel Cron (ตั้งไว้ใน `vercel.json`: วันจันทร์–ศุกร์ 07:00 น. เวลาไทย) ส่งค่านี้ให้ `/sis/saraban/api/cron/reminders` เองอัตโนมัติเมื่อตั้งเป็น Environment Variable
    ไม่ตั้ง = งานเตือนหนังสือใกล้ครบกำหนดตอบ 401 ไม่ทำงาน
+   ค่าเดียวกันใช้กับ `/sis/saraban/api/cron/archive` (งานกลางคืน 00:30 น. จาก supercronic บนเซิร์ฟเวอร์โรงเรียน):
+   จัดเก็บหนังสือที่ผู้รับอ่านครบ 7 วัน/เลยกำหนดเข้าแฟ้มอัตโนมัติ และย้ายไฟล์บน Google Drive เข้าโฟลเดอร์
+   "แฟ้มจัดเก็บ (เอกสารที่ดำเนินการแล้ว)/ปี/กลุ่มงาน" คืนละไม่เกิน 50 เรื่อง (หนังสือเก่าที่ปิดเรื่องแล้วทยอยย้ายจนครบ)
 3. `NEXT_PUBLIC_SITE_URL` = ที่อยู่หลักที่ครูเปิด เช่น `https://gotime.anubantep.ac.th` (ไม่ต้องใส่ `/sis`) ใช้สร้างลิงก์ในข้อความ LINE
 4. iPhone: ครูต้อง "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอนก่อน จึงจะเปิดการแจ้งเตือนได้ (ข้อจำกัดของ iOS)
 

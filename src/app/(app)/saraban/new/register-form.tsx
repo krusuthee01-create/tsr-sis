@@ -7,9 +7,10 @@ import { Crosshair, FilePdf, LockSimple, UploadSimple, WarningCircle, X } from "
 import { Button, Card, Field, SectionTitle } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { formatThaiDate, todayISO } from "@/lib/thai-date";
-import { DOC_TYPE_LABEL, DOC_TYPES, URGENCY_LABEL, type DocType, type Urgency } from "@/lib/saraban/types";
+import { CATEGORIES, CATEGORY_LABEL, DOC_TYPE_LABEL, DOC_TYPES, URGENCY_LABEL, type Category, type DocType, type Urgency } from "@/lib/saraban/types";
+import { suggestCategory } from "@/lib/saraban/category";
 import { validateRegister, type RegisterInput } from "@/lib/saraban/register";
-import { findDuplicates, orgSuggestions, registerBook, type DuplicateBook } from "../actions";
+import { findDuplicates, orgCategory, orgSuggestions, registerBook, type DuplicateBook } from "../actions";
 import type { PlaceBox } from "@/lib/saraban/book";
 import { attachPdf, prepareReceiveStamp, readPdf, spotFromBox, type Picked, type PreparedEndorsement } from "../pdf-client";
 import { Sheet } from "../book/[id]/endorse-panel";
@@ -41,6 +42,9 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
     docType: "external" as DocType, refText: "", detail: "",
   });
   const [errors, setErrors] = useState<Errors>({});
+  // กลุ่มงาน: ระบบเลือกตามคำแนะนำให้ก่อน จนกว่าธุรการจะเลือกเอง
+  const [pickedCat, setPickedCat] = useState<Category | null>(null);
+  const [orgCat, setOrgCat] = useState<Category | null>(null);
   const [orgs, setOrgs] = useState<string[]>([]);
   const [dupes, setDupes] = useState<DuplicateBook[]>([]);
   const [step, setStep] = useState<string | null>(null);
@@ -76,6 +80,19 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
     }, 250);
     return () => { alive = false; clearTimeout(t); };
   }, [f.fromOrg]);
+
+  // กลุ่มงานของหนังสือครั้งก่อนจากหน่วยงานนี้ (ใช้แนะนำ)
+  useEffect(() => {
+    let alive = true;
+    const org = f.fromOrg.trim();
+    if (!org) { setOrgCat(null); return; }
+    const t = setTimeout(() => {
+      orgCategory(org).then((r) => alive && setOrgCat(r)).catch(() => {});
+    }, 400);
+    return () => { alive = false; clearTimeout(t); };
+  }, [f.fromOrg]);
+  const suggestion = suggestCategory(f.subject, orgCat);
+  const category: Category | null = pickedCat ?? suggestion?.category ?? null;
 
   // เตือนเลขที่หนังสือซ้ำ (ไม่ห้ามลงรับ)
   useEffect(() => {
@@ -127,7 +144,7 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
     const input: RegisterInput = {
       docNo: f.docNo, docDate: f.docDate, fromOrg: f.fromOrg, toText: f.toText, subject: f.subject,
       urgency: f.urgency, secret: f.secret, dueDate: f.dueDate, receiveNo,
-      docType: f.docType, refText: f.refText, detail: f.detail,
+      docType: f.docType, refText: f.refText, detail: f.detail, category,
     };
     const errs: Errors = validateRegister(input);
     if (!picked) errs.file = "กรุณาแนบไฟล์หนังสือ (PDF)";
@@ -307,6 +324,34 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
             </Field>
           </div>
         </details>
+      </Card>
+
+      <Card className={`flex flex-col gap-3 border-2 ${errors.category ? "border-red-600" : "border-navy-700"}`}>
+        <fieldset className="flex flex-col gap-3" aria-describedby="cat-help">
+          <legend className="mb-1 text-lg font-bold">3. กลุ่มงาน (แฟ้มจัดเก็บ) <span className="text-red-700" aria-hidden>*</span><span className="sr-only">(จำเป็น)</span></legend>
+          {suggestion && (
+            <p className="rounded-xl bg-navy-50 px-3 py-2 text-sm text-navy-800">
+              ระบบแนะนำ <b>{CATEGORY_LABEL[suggestion.category]}</b> — {suggestion.reason}
+              {pickedCat && pickedCat !== suggestion.category && (
+                <> · <button type="button" className="font-semibold underline" onClick={() => { setPickedCat(null); setErrors((e) => ({ ...e, category: undefined })); }}>ใช้คำแนะนำ</button></>
+              )}
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {CATEGORIES.map((c) => (
+              <label key={c} className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border-[1.5px] px-3 text-[0.9375rem] ${category === c ? "border-2 border-green-700 bg-green-50 font-bold text-green-900" : "border-slate-300 bg-white"}`}>
+                <input type="radio" name="category" className="size-[1.125rem]" checked={category === c}
+                  onChange={() => { setPickedCat(c); setErrors((e) => ({ ...e, category: undefined })); }} />
+                {CATEGORY_LABEL[c]}
+              </label>
+            ))}
+          </div>
+          {errors.category && <p className="text-sm font-medium text-red-700" role="alert">{errors.category}</p>}
+          <ul id="cat-help" className="list-disc pl-5 text-sm text-muted">
+            <li>เมื่อผู้รับอ่านครบแล้ว 7 วัน (หรือเลยกำหนดส่ง) หนังสือเข้าแฟ้ม{category ? <b> {CATEGORY_LABEL[category]}</b> : "นี้"}เองโดยไม่ต้องเลือกซ้ำ</li>
+            <li>แก้กลุ่มงานภายหลังได้ในหน้าหนังสือ หรือเลือกหลายเรื่องพร้อมกันในหน้ารายการ</li>
+          </ul>
+        </fieldset>
       </Card>
 
       <div className="sticky bottom-20 z-10 md:bottom-4">

@@ -8,11 +8,12 @@ import { useToast } from "@/components/toast";
 import { withBase } from "@/lib/base-path";
 import { formatThaiDate, formatThaiDateTime, todayISO } from "@/lib/thai-date";
 import { DOC_TYPE_LABEL, STATUS_LABEL, URGENCY_LABEL, type FileKind } from "@/lib/saraban/types";
-import { ACTION_LABEL, FILE_KIND_LABEL, latestFile, type BookDetail, type Preset, type StaffOption } from "@/lib/saraban/book";
+import { ACTION_LABEL, FILE_KIND_LABEL, actionNote, latestFile, type BookDetail, type Preset, type StaffOption } from "@/lib/saraban/book";
 import { deleteBook, markRead, renumberBook } from "../../actions";
 import { attachPdf, readPdf } from "../../pdf-client";
 import { EndorsePanel, Sheet, type Me } from "./endorse-panel";
 import { PdfView } from "./pdf-view";
+import { ArchivePanel } from "./archive-panel";
 
 const URGENCY_TONE = { 0: "gray", 1: "amber", 2: "amber", 3: "red" } as const;
 
@@ -61,6 +62,7 @@ export function BookView({ detail, me, staff, presets, schoolName }: {
           </dl>
         </Card>
         <EndorsePanel detail={detail} me={me} staff={staff} presets={presets} schoolName={schoolName} />
+        <ArchivePanel detail={detail} isOffice={isOffice} />
       </div>
 
       <div className="flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-span-2 xl:row-start-1">
@@ -130,7 +132,7 @@ export function BookView({ detail, me, staff, presets, schoolName }: {
                 {a.action === "upload" ? (
                   <p className="text-sm">{FILE_KIND_LABEL[a.note as FileKind] ?? a.note}</p>
                 ) : a.note ? (
-                  <p className="whitespace-pre-wrap text-[0.9375rem]">“{a.note}”</p>
+                  <p className="whitespace-pre-wrap text-[0.9375rem]">“{actionNote(a.action, a.note)}”</p>
                 ) : null}
                 {a.targets.length > 0 && a.action !== "propose" && (
                   <p className="text-sm">ถึง {a.targets.map((t) => nameOf.get(t) ?? "ไม่ทราบชื่อ").join(", ")}</p>

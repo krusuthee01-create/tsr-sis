@@ -8,7 +8,9 @@ import { isUuid, parseNote, parseTargets, siteOrigin, PRESET_ROLES, type PresetR
 import { formatLineMessage, pushLineGroup, shouldPostToLine } from "@/lib/saraban/line";
 import { pushToStaff } from "@/lib/saraban/push";
 import { DriveSetupError, driveFolderId, getFileMeta } from "@/lib/saraban/drive";
-import { FILE_KINDS, MAX_UPLOAD_BYTES, type FileKind, type Urgency } from "@/lib/saraban/types";
+import { FILE_KINDS, MAX_UPLOAD_BYTES, isCategory, type Category, type FileKind, type Urgency } from "@/lib/saraban/types";
+import { inboxArgs, type InboxFilter } from "@/lib/saraban/inbox";
+import { syncDriveArchive } from "@/lib/saraban/archive-sync";
 import { parseRegisterInput, validateRegister, type RegisterInput } from "@/lib/saraban/register";
 import type { PostgrestError } from "@supabase/supabase-js";
 
@@ -104,6 +106,7 @@ export async function registerBook(raw: RegisterInput): Promise<RegisterResult> 
       doc_type: input.docType,
       ref_text: input.refText.trim(),
       detail: input.detail.trim(),
+      category: input.category,
     },
   });
   if (error) return { ok: false, error: thaiError(error, "ลงรับไม่สำเร็จ กรุณาลองใหม่") };
@@ -144,18 +147,80 @@ export async function orgSuggestions(q: string): Promise<string[]> {
 export type InboxRow = {
   id: string; year: number; receive_no: number; doc_no: string | null; subject: string; from_org: string;
   urgency: number; secret: boolean; due_date: string | null; status: string; received_at: string;
-  holder_name: string | null; unread: boolean; total: number;
+  holder_name: string | null; unread: boolean; category: Category | null; closed_at: string | null;
+  recipient_count: number; read_count: number; auto_close_on: string | null; total: number;
 };
 
-/** รายการหนังสือหน้าถัดไป (ปุ่ม "โหลดเพิ่ม") */
-export async function loadInbox(q: string, filter: "all" | "todo" | "unread" | "mine", offset: number): Promise<{ ok: true; rows: InboxRow[] } | { ok: false; error: string }> {
-  if (typeof q !== "string" || !["all", "todo", "unread", "mine"].includes(filter) || typeof offset !== "number") {
-    return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
-  }
+export type InboxQuery = { q: string; filter: InboxFilter; year?: number | null; month?: number | null; category?: string | null };
+
+/** รายการหนังสือ (ใช้ทั้งหน้าแรกและปุ่ม "โหลดเพิ่ม") */
+export async function loadInbox(query: InboxQuery, offset: number): Promise<{ ok: true; rows: InboxRow[] } | { ok: false; error: string }> {
+  const args = inboxArgs(query, offset);
+  if (!args) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   const sb = await supabaseServer();
-  const { data, error } = await sb.rpc("saraban_inbox", { p_q: q.slice(0, 200) || null, p_filter: filter, p_offset: Math.max(0, Math.floor(offset) || 0) });
+  const { data, error } = await sb.rpc("saraban_list", args);
   if (error) return { ok: false, error: thaiError(error, "โหลดรายการไม่สำเร็จ") };
   return { ok: true, rows: (data ?? []) as InboxRow[] };
+}
+
+/** กลุ่มงานของหนังสือครั้งก่อนจากหน่วยงานนี้ (ช่วยแนะนำตอนลงรับ) */
+export async function orgCategory(fromOrg: string): Promise<Category | null> {
+  if (typeof fromOrg !== "string" || !fromOrg.trim()) return null;
+  const sb = await supabaseServer();
+  const { data } = await sb.rpc("saraban_org_category", { p_from_org: fromOrg.slice(0, 300) });
+  return isCategory(data) ? data : null;
+}
+
+// ---------- แฟ้มจัดเก็บ (ผอ./ธุรการ — RPC ตรวจสิทธิ์) ----------
+
+const BAD_INPUT_MSG = "ข้อมูลไม่ถูกต้อง กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง";
+
+function uuidList(ids: unknown): string[] | null {
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 200 || !ids.every(isUuid)) return null;
+  return [...new Set(ids as string[])];
+}
+
+/** ย้ายไฟล์บน Drive หลังตอบผู้ใช้แล้ว (ไม่สำเร็จ งานกลางคืนลองใหม่) */
+function syncDriveLater() {
+  after(async () => {
+    try {
+      await syncDriveArchive(10);
+    } catch (e) {
+      console.error("saraban drive archive (after)", e);
+    }
+  });
+}
+
+/** จัดเก็บเข้าแฟ้ม (หลายเรื่องพร้อมกัน) */
+export async function archiveBooks(ids: string[]): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
+  const list = uuidList(ids);
+  if (!list) return { ok: false, error: BAD_INPUT_MSG };
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("saraban_archive", { p_books: list });
+  if (error) return { ok: false, error: thaiError(error, "จัดเก็บไม่สำเร็จ กรุณาลองใหม่") };
+  syncDriveLater();
+  return { ok: true, count: Number(data) || 0 };
+}
+
+/** กำหนดกลุ่มงาน (หลายเรื่องพร้อมกัน) */
+export async function setCategory(ids: string[], category: Category): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
+  const list = uuidList(ids);
+  if (!list || !isCategory(category)) return { ok: false, error: BAD_INPUT_MSG };
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("saraban_set_category", { p_books: list, p_category: category });
+  if (error) return { ok: false, error: thaiError(error, "กำหนดกลุ่มงานไม่สำเร็จ กรุณาลองใหม่") };
+  syncDriveLater();
+  return { ok: true, count: Number(data) || 0 };
+}
+
+/** นำกลับมาดำเนินการ */
+export async function reopenBook(bookId: string, note: string): Promise<ActionResult> {
+  if (!isUuid(bookId) || typeof note !== "string") return BAD_INPUT;
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("saraban_reopen", { p_book: bookId, p_note: note.trim().slice(0, 1000) || null });
+  if (error) return { ok: false, error: thaiError(error, "นำกลับมาดำเนินการไม่สำเร็จ กรุณาลองใหม่") };
+  syncDriveLater();
+  return { ok: true };
 }
 
 // ---------- ขั้นตอนงานในหน้าหนังสือ ----------

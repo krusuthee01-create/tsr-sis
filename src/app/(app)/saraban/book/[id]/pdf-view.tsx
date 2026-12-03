@@ -5,12 +5,21 @@ import { withBase } from "@/lib/base-path";
 import { openPdf, type PdfDoc } from "./placement-picker";
 
 /**
- * แสดงไฟล์หนังสือ: วาดทุกหน้าด้วย pdf.js ทุกอุปกรณ์
- * (ไม่ใช้ iframe: เว็บจริงอยู่หลัง Caddy ที่ส่ง X-Frame-Options: DENY ทุกหน้า และ Chrome Android/iPhone แสดง PDF ใน iframe ไม่ได้)
- * ซูม/ดาวน์โหลดใช้ปุ่ม "เปิด PDF" (แท็บใหม่)
+ * แสดงไฟล์หนังสือ: คอมพิวเตอร์ใช้ตัวแสดง PDF ของเบราว์เซอร์ (iframe)
+ * มือถือ/แท็บเล็ต (Chrome Android ไม่แสดง PDF ใน iframe, iPhone แสดงแค่หน้าแรก) วาดทุกหน้าด้วย pdf.js
  */
 export function PdfView({ fileId, title }: { fileId: string; title: string }) {
-  return <PdfPages url={withBase(`/saraban/api/file/${fileId}`)} title={title} />;
+  const url = withBase(`/saraban/api/file/${fileId}`);
+  const [inline, setInline] = useState<boolean | null>(null);
+  useEffect(() => {
+    const nav = navigator as Navigator & { pdfViewerEnabled?: boolean };
+    setInline(nav.pdfViewerEnabled !== false && !matchMedia("(pointer: coarse)").matches);
+  }, []);
+  if (inline === null) return <div className="h-[60dvh] w-full rounded-xl border border-line bg-slate-50" />;
+  // ?view=1: คนละ cache key กับลิงก์ "เปิด PDF" — คำตอบเดิมที่เบราว์เซอร์เก็บไว้แบบ immutable (1 ปี) ตอนผ่าน proxy
+  // ที่ส่ง X-Frame-Options: DENY ทำให้ iframe ขึ้น "ปฏิเสธการเชื่อมต่อ" ต่อไปแม้เซิร์ฟเวอร์แก้แล้ว
+  if (inline) return <iframe src={`${url}?view=1`} title={title} className="h-[60dvh] w-full rounded-xl border border-line bg-slate-50 xl:h-[82vh]" />;
+  return <PdfPages url={url} title={title} />;
 }
 
 function PdfPages({ url, title }: { url: string; title: string }) {
