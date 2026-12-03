@@ -65,6 +65,13 @@ export async function finalizeUpload(bookId: string, kind: FileKind, driveFileId
     console.error("saraban_add_file", error);
     return { ok: false, error: "บันทึกไฟล์ไม่สำเร็จ กรุณาลองใหม่" };
   }
+  // สิ่งที่ส่งมาด้วยที่เพิ่มหลังเล่มจัดเก็บเข้าแฟ้มแล้ว: ให้คิวย้ายไฟล์ทำเล่มนี้อีกรอบ (การย้ายทำซ้ำได้ ไฟล์เดิมอยู่ที่เดิม)
+  if (kind === "attachment") {
+    const { data: requeued } = await admin.from("saraban_books")
+      .update({ drive_archived_at: null, drive_sync_attempts: 0 })
+      .eq("id", bookId).eq("status", "closed").not("drive_archived_at", "is", null).select("id");
+    if (requeued?.length) syncDriveLater();
+  }
   return { ok: true, fileId };
 }
 

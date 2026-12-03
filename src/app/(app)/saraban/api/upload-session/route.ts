@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { createUploadSession, DriveSetupError } from "@/lib/saraban/drive";
 import { FILE_KINDS, MAX_UPLOAD_BYTES, type FileKind } from "@/lib/saraban/types";
+import { attachmentMime, isAttachmentMime } from "@/lib/saraban/attachments";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -10,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * body: {bookId, kind, name, size} → {uploadUrl} · สำเนาหนังสือส่ง: {outId, name, size} (kind = "outgoing")
  */
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => null)) as { bookId?: unknown; outId?: unknown; kind?: unknown; name?: unknown; size?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { bookId?: unknown; outId?: unknown; kind?: unknown; name?: unknown; size?: unknown; mime?: unknown } | null;
   const outId = typeof body?.outId === "string" ? body.outId : "";
   const isOut = outId !== "";
   const bookId = isOut ? outId : typeof body?.bookId === "string" ? body.bookId : "";
@@ -21,6 +22,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "ข้อมูลไฟล์ไม่ถูกต้อง" }, { status: 400 });
   }
   if (size > MAX_UPLOAD_BYTES) return NextResponse.json({ error: "ไฟล์ใหญ่เกิน 30 MB" }, { status: 413 });
+  // ชนิดไฟล์: สิ่งที่ส่งมาด้วยรับ PDF/ภาพ/Word/Excel (mime ต้องตรงนามสกุล) · ไฟล์อื่นรับเฉพาะ PDF
+  const mime = typeof body?.mime === "string" ? body.mime : "application/pdf";
+  const mimeOk = kind === "attachment" ? isAttachmentMime(mime) && attachmentMime(name) === mime : mime === "application/pdf";
+  if (!mimeOk) return NextResponse.json({ error: "ชนิดไฟล์ไม่รองรับ" }, { status: 400 });
 
   // ตรวจสิทธิ์ด้วย client ของผู้ใช้ (บทบาทมาจาก auth.uid() ในฐานข้อมูล)
   const sb = await supabaseServer();
@@ -38,7 +43,7 @@ export async function POST(req: Request) {
     const uploadUrl = await createUploadSession({
       name,
       size,
-      mime: "application/pdf",
+      mime,
       origin,
       appProperties: { bookId, kind, uploader: staffId },
     });

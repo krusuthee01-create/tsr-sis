@@ -25,20 +25,23 @@ export function PdfView({ fileId, title }: { fileId: string; title: string }) {
 function PdfPages({ url, title }: { url: string; title: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PdfDoc | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     let opened: PdfDoc | null = null;
     setDoc(null);
-    setFailed(false);
+    setFailed(null);
     (async () => {
       const res = await fetch(url);
-      if (!res.ok) throw new Error(String(res.status));
+      if (!res.ok) {
+        const j = (await res.json().catch(() => null)) as { error?: string; reason?: string } | null;
+        throw new Error([j?.error, j?.reason].filter(Boolean).join(": ") || `โหลดไฟล์ไม่สำเร็จ (${res.status})`);
+      }
       const d = await openPdf(new Uint8Array(await res.arrayBuffer()));
       opened = d;
       if (alive) setDoc(d); else d.destroy();
-    })().catch((e) => { console.error("saraban pdf view", e); if (alive) setFailed(true); });
+    })().catch((e) => { console.error("saraban pdf view", e); if (alive) setFailed(e instanceof Error ? e.message : "แสดงหน้าเอกสารไม่ได้"); });
     return () => { alive = false; opened?.destroy().catch(() => {}); };
   }, [url]);
 
@@ -72,7 +75,7 @@ function PdfPages({ url, title }: { url: string; title: string }) {
     return () => { alive = false; tasks.forEach((t) => t.cancel()); };
   }, [doc, title]);
 
-  if (failed) return <p className="rounded-xl bg-slate-50 px-3 py-6 text-center text-muted">แสดงหน้าเอกสารไม่ได้ กด &quot;เปิด PDF&quot; เพื่อดูไฟล์</p>;
+  if (failed) return <p className="rounded-xl bg-amber-50 px-3 py-6 text-center text-amber-900" role="alert">{failed}</p>;
   return (
     <div className="flex flex-col gap-3">
       {!doc && <p className="rounded-xl bg-slate-50 px-3 py-10 text-center text-muted">กำลังแสดงหน้าเอกสาร…</p>}

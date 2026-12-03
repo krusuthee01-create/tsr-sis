@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Crosshair, FilePdf, LockSimple, UploadSimple, WarningCircle, X } from "@phosphor-icons/react";
+import { Crosshair, FilePdf, LockSimple, Paperclip, UploadSimple, WarningCircle, X } from "@phosphor-icons/react";
 import { Button, Card, Field, SectionTitle } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { formatThaiDate, todayISO } from "@/lib/thai-date";
@@ -14,6 +14,8 @@ import { findDuplicates, orgCategory, orgSuggestions, registerBook, type Duplica
 import type { PlaceBox } from "@/lib/saraban/book";
 import { attachPdf, prepareReceiveStamp, readPdf, spotFromBox, type Picked, type PreparedEndorsement } from "../pdf-client";
 import { Sheet } from "../book/[id]/endorse-panel";
+import { ATTACH_ACCEPT, checkAttachments } from "@/lib/saraban/attachments";
+import { uploadAttachments } from "../upload";
 import { PlacementPicker } from "../book/[id]/placement-picker";
 
 type Errors = Partial<Record<keyof RegisterInput | "file", string>>;
@@ -34,6 +36,9 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
   const toast = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
+  // สิ่งที่ส่งมาด้วย (ถ้ามี): อัปโหลดหลังไฟล์หนังสือสำเร็จ
+  const [extras, setExtras] = useState<File[]>([]);
+  const extrasInput = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [f, setF] = useState({
@@ -170,16 +175,21 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
     const spot = stamp?.custom ? spotFromBox(stamp.box, stamp.prepared.pages[stamp.box.page]) : undefined;
     const r = await attachPdf(pdf, { schoolName, receiveNo: res.receiveNo, year: res.year, receivedAt: res.receivedAt, bookId: res.id },
       (t) => setStep(`ได้เลขรับ ${no} · ${t}`), spot);
+    // สิ่งที่ส่งมาด้วย: ไม่ขึ้นกับไฟล์หนังสือ (เล่มมีแล้ว) ล้มเหลวไม่ทำให้การลงรับล้ม — เพิ่มอีกครั้งได้ในหน้าหนังสือ
+    let extraFailed = 0;
+    if (extras.length > 0) {
+      const up = await uploadAttachments(res.id, extras, (d, n) => setStep(`ได้เลขรับ ${no} · กำลังอัปโหลดสิ่งที่ส่งมาด้วย ${d}/${n}`));
+      extraFailed = up.failed.length;
+    }
+    const extraNote = extraFailed > 0 ? ` · แนบสิ่งที่ส่งมาด้วยไม่สำเร็จ ${extraFailed} ไฟล์` : "";
     if (!r.ok) {
       const what = r.stage === "upload" ? "อัปโหลดไฟล์ไม่สำเร็จ" : "ประทับตรารับไม่สำเร็จ";
-      toast(`ลงรับแล้ว เลขรับ ${no} แต่${what} (${r.error}) กรุณากด "แนบไฟล์อีกครั้ง" ในหน้าหนังสือ`, "error");
+      toast(`ลงรับแล้ว เลขรับ ${no} แต่${what} (${r.error}) กรุณากด "แนบไฟล์อีกครั้ง" ในหน้าหนังสือ${extraNote}`, "error");
       return go();
     }
-    if (!r.stamped) {
-      toast(`ลงรับแล้ว เลขรับ ${no} — ไฟล์ PDF ถูกล็อกไว้ จึงประทับตรารับลงไฟล์ไม่ได้ (เก็บต้นฉบับไว้แล้ว)`, "info");
-      return go();
-    }
-    toast(`ลงรับแล้ว เลขรับ ${no}`);
+    if (extraFailed > 0) toast(`ลงรับแล้ว เลขรับ ${no} แต่แนบสิ่งที่ส่งมาด้วยไม่สำเร็จ ${extraFailed} ไฟล์ กรุณาเพิ่มอีกครั้งในหน้าหนังสือ`, "error");
+    else if (!r.stamped) toast(`ลงรับแล้ว เลขรับ ${no} — ไฟล์ PDF ถูกล็อกไว้ จึงประทับตรารับลงไฟล์ไม่ได้ (เก็บต้นฉบับไว้แล้ว)`, "info");
+    else toast(`ลงรับแล้ว เลขรับ ${no}`);
     go();
   }
 
@@ -226,6 +236,34 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
             </Button>
           </div>
         )}
+        <div className="mt-4 flex flex-col gap-2 border-t border-line pt-3">
+          <p className="flex items-center gap-1.5 font-semibold"><Paperclip size={18} aria-hidden /> สิ่งที่ส่งมาด้วย (ถ้ามี)</p>
+          {extras.length > 0 && (
+            <ul className="flex flex-col gap-1">
+              {extras.map((x, i) => (
+                <li key={`${x.name}-${i}`} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-1">
+                  <span className="min-w-0 flex-1 break-words text-[0.9375rem]">{x.name} <span className="text-sm text-muted">· {fmtSize(x.size)}</span></span>
+                  <button type="button" aria-label={`เอา ${x.name} ออก`} disabled={busy} onClick={() => setExtras((xs) => xs.filter((_, k) => k !== i))}
+                    className="flex size-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 disabled:opacity-40"><X size={18} /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label htmlFor="saraban-attachments" className="sr-only">เลือกไฟล์ที่ส่งมาด้วย</label>
+          <input ref={extrasInput} id="saraban-attachments" type="file" multiple accept={ATTACH_ACCEPT} className="sr-only" disabled={busy}
+            onChange={(e) => {
+              const chosen = [...(e.target.files ?? [])];
+              if (extrasInput.current) extrasInput.current.value = "";
+              const next = [...extras, ...chosen];
+              const check = checkAttachments(next.map((x) => ({ name: x.name, size: x.size })));
+              if (!check.ok) return toast(check.error, "error");
+              setExtras(next);
+            }} />
+          <Button type="button" variant="secondary" className="self-start" disabled={busy} onClick={() => extrasInput.current?.click()}>
+            <Paperclip size={18} weight="bold" /> เพิ่มไฟล์ที่ส่งมาด้วย
+          </Button>
+          <p className="text-sm text-muted">เช่น คำสั่ง แบบฟอร์ม ภาพ · PDF รูปภาพ (JPG/PNG) Word หรือ Excel · ไม่เกิน 10 ไฟล์</p>
+        </div>
       </Card>
       <Sheet open={placing} onClose={() => setPlacing(false)} title="แตะเลือกตำแหน่งตรารับ" wide>
         {stamp && draftBox && (
