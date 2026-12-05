@@ -27,7 +27,7 @@ create function pg_temp.sid(p text) returns uuid language sql as $$ select id fr
 
 -- ธุรการลงรับ 3 เรื่อง: p เสนอ ผอ. ค้างไว้, a มอบหมายครู 1, r ลงรับเฉย ๆ
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
-insert into t select 'p', (public.saraban_register('{"from_org":"สพป.","subject":"รอเกษียณ"}') ->> 'id')::uuid;
+insert into t select 'p', (public.saraban_register('{"from_org":"สพป.","subject":"รอเกษียน"}') ->> 'id')::uuid;
 insert into t select 'a', (public.saraban_register('{"from_org":"สพป.","subject":"มอบหมายแล้ว"}') ->> 'id')::uuid;
 insert into t select 'r', (public.saraban_register('{"from_org":"สพป.","subject":"เพิ่งลงรับ"}') ->> 'id')::uuid;
 select public.saraban_propose(pg_temp.get('p'), 'เรียน ผอ.', null);
@@ -47,7 +47,7 @@ do $$ begin
   assert not exists (select 1 from public.saraban_list('ไม่มีเรื่องนี้', 'assigned', 0));
 end $$;
 
--- มอบหัวหน้า (endorsed) ก็นับว่าเกษียณแล้ว
+-- มอบหัวหน้า (endorsed) ก็นับว่าเกษียนแล้ว
 select pg_temp.as_super();
 update public.saraban_books set status = 'endorsed' where id = pg_temp.get('p');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');

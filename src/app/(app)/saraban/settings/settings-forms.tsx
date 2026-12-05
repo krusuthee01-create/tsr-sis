@@ -14,7 +14,7 @@ import { removePushSubscription } from "../push-actions";
 /** สมัครแจ้งเตือนใหม่ด้วยคีย์ปัจจุบัน: subscription เดิมที่คีย์ไม่ตรงถูกยกเลิกและลบแถวทิ้ง */
 async function freshSubscription(reg: ServiceWorkerRegistration, vapidKey: string): Promise<PushSubscription> {
   const old = await reg.pushManager.getSubscription();
-  if (old && keyMatches(old.options.applicationServerKey, vapidKey)) return old;
+  if (old && keyMatches(old.options?.applicationServerKey, vapidKey)) return old;
   if (old) {
     await removePushSubscription(old.endpoint).catch(() => {});
     await old.unsubscribe().catch(() => false);
@@ -40,7 +40,7 @@ export function PushToggle({ vapidKey }: { vapidKey: string }) {
       let sub = await reg?.pushManager.getSubscription();
       if (!reg || !sub) return "off" as const;
       // คีย์เปลี่ยน (เช่นย้ายเซิร์ฟเวอร์): subscription เดิมรับแจ้งเตือนไม่ได้แล้ว — สมัครใหม่ให้เอง (สิทธิ์ได้รับอนุญาตอยู่แล้ว)
-      if (vapidKey && !keyMatches(sub.options.applicationServerKey, vapidKey)) {
+      if (vapidKey && !keyMatches(sub.options?.applicationServerKey, vapidKey)) {
         if (Notification.permission !== "granted") return "off" as const;
         sub = await freshSubscription(reg, vapidKey);
         const r = await savePushSubscription(sub.toJSON());

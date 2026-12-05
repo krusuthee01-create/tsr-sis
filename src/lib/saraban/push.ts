@@ -27,7 +27,7 @@ export async function pushToStaff(staffIds: string[], payload: PushPayload): Pro
         const code = (e as { statusCode?: number }).statusCode;
         if (code === 404 || code === 410) dead.push(s.endpoint);
         // อื่น ๆ (เช่น 403 คีย์ VAPID ไม่ตรงกับตอนสมัคร) — บันทึกไว้ดูใน log เซิร์ฟเวอร์ ไม่ลบ เผื่อคีย์บนเซิร์ฟเวอร์ตั้งผิดชั่วคราว
-        else console.error("push send failed", code ?? (e as Error).message, new URL(s.endpoint).host);
+        else console.error("push send failed", code ?? (e as Error).message, s.endpoint.slice(0, 40));
       }
     }),
   );

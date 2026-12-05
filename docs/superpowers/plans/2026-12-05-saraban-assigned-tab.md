@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** แยกหนังสือที่ ผอ. เกษียณแล้วไปแท็บ "การมอบหมายงาน" และทำให้เครื่องที่สมัครแจ้งเตือนด้วยคีย์เก่าสมัครใหม่อัตโนมัติ
+**Goal:** แยกหนังสือที่ ผอ. เกษียนแล้วไปแท็บ "การมอบหมายงาน" และทำให้เครื่องที่สมัครแจ้งเตือนด้วยคีย์เก่าสมัครใหม่อัตโนมัติ
 
 **Architecture:** ตัวกรองใหม่ `assigned` ใน RPC `saraban_list` (migration 0018) + แท็บใน `inbox.tsx`; helper ล้วน `push-key.ts` เทียบคีย์ VAPID ใช้ใน `PushToggle`
 

@@ -205,15 +205,15 @@ async function register(page, file, subject, secret) {
   await d.screenshot({ path: SHOT + "02-director-endorsed.png", fullPage: true });
   ok(sql(`select status || '|' || (select first_name from staff where id = current_holder) from saraban_books where id = '${bookId}'`) === "endorsed|วิไล", "เกษียนแล้ว ผู้ถือหนังสือคือหัวหน้ากลุ่มงาน");
   ok(sql(`select file_id is not null from saraban_actions where book_id = '${bookId}' and action = 'endorse'`) === "t", "คำเกษียนลงนามลงไฟล์ฉบับใหม่");
-  // แท็บ: เกษียณแล้ว → อยู่ "การมอบหมายงาน" ไม่อยู่ "กำลังดำเนินการ"
+  // แท็บ: เกษียนแล้ว → อยู่ "การมอบหมายงาน" ไม่อยู่ "กำลังดำเนินการ"
   const subj = sql(`select subject from saraban_books where id = '${bookId}'`);
   await d.goto(BASE + "/saraban");
-  await d.getByRole("link", { name: "การมอบหมายงาน" }).waitFor();
-  ok(!(await d.getByText(subj, { exact: true }).isVisible()), "เกษียณแล้ว ไม่อยู่ในแท็บกำลังดำเนินการ");
-  await d.getByRole("link", { name: "การมอบหมายงาน" }).click();
+  await d.getByRole("link", { name: "การมอบหมายงาน" }).first().waitFor();
+  ok(!(await d.getByText(subj, { exact: true }).isVisible()), "เกษียนแล้ว ไม่อยู่ในแท็บกำลังดำเนินการ");
+  await d.getByRole("link", { name: "การมอบหมายงาน" }).first().click();
   await d.waitForURL(/f=assigned/);
   await d.getByText(subj, { exact: true }).first().waitFor();
-  ok(true, "เกษียณแล้ว อยู่ในแท็บการมอบหมายงาน");
+  ok(true, "เกษียนแล้ว อยู่ในแท็บการมอบหมายงาน");
 
   // ---------------- หัวหน้ากลุ่มงาน: มอบต่อ ----------------
   step("หัวหน้ากลุ่มงานมอบครูดี");
