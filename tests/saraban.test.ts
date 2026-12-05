@@ -14,6 +14,7 @@ import { embedPng, endorsementLines, pngSizePt, receiveStampLines } from "../src
 import { PDFDocument } from "pdf-lib";
 import { formatLineMessage, pushLineGroup } from "../src/lib/saraban/line.ts";
 import { inboxArgs, isInboxFilter } from "../src/lib/saraban/inbox.ts";
+import { keyMatches, vapidBytes } from "../src/lib/saraban/push-key.ts";
 import { isIsoDate, parseRegisterInput, receiveStampBox, validateRegister } from "../src/lib/saraban/register.ts";
 import { A4, endorsementPlacement, hasNoteLine, isUuid, placeAtTap, registryAction, registryRemark, toggleNoteLine, latestFile, parseNote, parseTargets, safeMessage, siteOrigin } from "../src/lib/saraban/book.ts";
 
@@ -903,4 +904,16 @@ test("runSequential: ทำครบทุกรายการ เก็บร�
 test("ตัวกรองแท็บการมอบหมายงาน", () => {
   assert.equal(isInboxFilter("assigned"), true);
   assert.equal(inboxArgs({ q: "", filter: "assigned" }, 0)?.p_filter, "assigned");
+});
+
+test("คีย์ VAPID: ถอด base64url และเทียบกับ subscription เดิม", () => {
+  const key = "BAECAwQ"; // bytes 04 01 02 03 04 (ไม่มี padding)
+  assert.deepEqual([...vapidBytes(key)], [4, 1, 2, 3, 4]);
+  const same = new Uint8Array([4, 1, 2, 3, 4]).buffer;
+  const diff = new Uint8Array([4, 1, 2, 3, 5]).buffer;
+  assert.equal(keyMatches(same, key), true);
+  assert.equal(keyMatches(diff, key), false);
+  assert.equal(keyMatches(new Uint8Array([4, 1, 2, 3]).buffer, key), false);
+  assert.equal(keyMatches(null, key), true, "เบราว์เซอร์ไม่บอกคีย์ = ถือว่าตรง (ไม่สมัครวนซ้ำ)");
+  assert.equal(keyMatches(undefined, key), true);
 });

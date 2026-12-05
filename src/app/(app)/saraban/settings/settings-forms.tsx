@@ -7,18 +7,22 @@ import { useToast } from "@/components/toast";
 import { BASE_PATH, withBase } from "@/lib/base-path";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { DEFAULT_PRESETS, PRESET_ROLES, type Preset, type PresetRole } from "@/lib/saraban/book";
+import { keyMatches, vapidBytes } from "@/lib/saraban/push-key";
 import { deletePreset, savePreset, savePushSubscription } from "../actions";
+import { removePushSubscription } from "../push-actions";
+
+/** สมัครแจ้งเตือนใหม่ด้วยคีย์ปัจจุบัน: subscription เดิมที่คีย์ไม่ตรงถูกยกเลิกและลบแถวทิ้ง */
+async function freshSubscription(reg: ServiceWorkerRegistration, vapidKey: string): Promise<PushSubscription> {
+  const old = await reg.pushManager.getSubscription();
+  if (old && keyMatches(old.options.applicationServerKey, vapidKey)) return old;
+  if (old) {
+    await removePushSubscription(old.endpoint).catch(() => {});
+    await old.unsubscribe().catch(() => false);
+  }
+  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidBytes(vapidKey) });
+}
 
 const SIG_MAX = 200 * 1024;
-
-/** คีย์ VAPID (base64url) → Uint8Array สำหรับ pushManager.subscribe */
-function vapidBytes(key: string): Uint8Array<ArrayBuffer> {
-  const b64 = (key + "=".repeat((4 - (key.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(b64);
-  const out = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
 
 type PushState = "checking" | "unsupported" | "off" | "on" | "denied" | "busy";
 
@@ -33,8 +37,15 @@ export function PushToggle({ vapidKey }: { vapidKey: string }) {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unsupported" as const;
       if (Notification.permission === "denied") return "denied" as const;
       const reg = await navigator.serviceWorker.getRegistration(withBase("/"));
-      const sub = await reg?.pushManager.getSubscription();
-      if (!sub) return "off" as const;
+      let sub = await reg?.pushManager.getSubscription();
+      if (!reg || !sub) return "off" as const;
+      // คีย์เปลี่ยน (เช่นย้ายเซิร์ฟเวอร์): subscription เดิมรับแจ้งเตือนไม่ได้แล้ว — สมัครใหม่ให้เอง (สิทธิ์ได้รับอนุญาตอยู่แล้ว)
+      if (vapidKey && !keyMatches(sub.options.applicationServerKey, vapidKey)) {
+        if (Notification.permission !== "granted") return "off" as const;
+        sub = await freshSubscription(reg, vapidKey);
+        const r = await savePushSubscription(sub.toJSON());
+        return r.ok ? ("on" as const) : ("off" as const);
+      }
       // เครื่องที่ใช้ร่วมกัน: ผูก subscription เดิมกับบัญชีที่เข้าสู่ระบบอยู่
       await savePushSubscription(sub.toJSON()).catch(() => {});
       return "on" as const;
@@ -42,7 +53,7 @@ export function PushToggle({ vapidKey }: { vapidKey: string }) {
       .then((s) => alive && setState(s))
       .catch(() => alive && setState("off"));
     return () => { alive = false; };
-  }, []);
+  }, [vapidKey]);
 
   async function enable() {
     if (!vapidKey || state === "busy") return;
@@ -56,8 +67,7 @@ export function PushToggle({ vapidKey }: { vapidKey: string }) {
       // service worker เดิมของระบบ (/sis/sw.js scope /sis)
       await navigator.serviceWorker.register(withBase("/sw.js"), { scope: BASE_PATH });
       const reg = await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription())
-        ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidBytes(vapidKey) }));
+      const sub = await freshSubscription(reg, vapidKey);
       const r = await savePushSubscription(sub.toJSON());
       if (!r.ok) {
         toast(r.error, "error");
