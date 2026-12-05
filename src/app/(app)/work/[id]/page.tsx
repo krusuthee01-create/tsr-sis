@@ -17,8 +17,13 @@ type FileRow = { id: string; name: string; size: number | null; drive_file_id: s
 type EventRow = { id: number; action: string; actor_name: string | null; note: string | null; created_at: string };
 const ACTION: Record<string, string> = { submit: "ส่งงาน", resubmit: "ส่งงานที่แก้ไขแล้ว", approve: "อนุมัติ", return: "ส่งคืนแก้ไข", file: "แนบไฟล์เพิ่ม", unfile: "ลบไฟล์" };
 
-/** รหัสไฟล์จากลิงก์ Google Drive ของระบบเดิม (ใช้แสดงตัวอย่างแบบ /preview) */
-const legacyPreview = (url: string | null) => url?.match(/\/file\/d\/([A-Za-z0-9_-]+)/)?.[1] ?? url?.match(/[?&]id=([A-Za-z0-9_-]+)/)?.[1] ?? null;
+/** ลิงก์แสดงตัวอย่าง (/preview) ของไฟล์ระบบเดิม: ไฟล์ใน Drive หรือ Google Docs ที่แปลงจาก Word */
+function legacyPreview(url: string | null): string | null {
+  const doc = url?.match(/^https:\/\/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([A-Za-z0-9_-]+)/);
+  if (doc) return `https://docs.google.com/${doc[1]}/d/${doc[2]}/preview`;
+  const id = url?.match(/\/file\/d\/([A-Za-z0-9_-]+)/)?.[1] ?? url?.match(/[?&]id=([A-Za-z0-9_-]+)/)?.[1];
+  return id ? `https://drive.google.com/file/d/${id}/preview` : null;
+}
 
 export default async function WorkDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string }> }) {
   const { id } = await params;
@@ -42,7 +47,7 @@ export default async function WorkDetail({ params, searchParams }: { params: Pro
   const review = (w.review ?? {}) as Record<string, string>;
   const first = fl.find((f) => f.drive_file_id && /\.pdf$/i.test(f.name)) ?? fl.find((f) => f.drive_file_id && /\.(png|jpe?g)$/i.test(f.name));
   const legacy = !first ? legacyPreview(fl.find((f) => f.external_url)?.external_url ?? null) : null;
-  const previewSrc = first ? withBase(`/work/api/file/${first.id}`) : legacy ? `https://drive.google.com/file/d/${legacy}/preview` : null;
+  const previewSrc = first ? withBase(`/work/api/file/${first.id}`) : legacy;
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
