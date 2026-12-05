@@ -31,6 +31,7 @@ export const CATEGORY_STYLE: Record<Category, { chip: string; tab: string }> = {
 const EMPTY_TEXT: Record<InboxFilter, string> = {
   todo: "ไม่มีงานค้างของท่าน",
   active: "ไม่มีหนังสือที่กำลังดำเนินการ",
+  assigned: "ยังไม่มีหนังสือที่มอบหมายแล้ว",
   all: "ยังไม่มีหนังสือ",
   unread: "อ่านหนังสือครบทุกฉบับแล้ว",
   mine: "ยังไม่มีบันทึกข้อความที่ท่านเขียน",
@@ -67,6 +68,7 @@ export function Inbox({ rows, q, filter, offset, error, isOffice, uncategorized,
         <LinkTabs current={filter} tabs={[
           { id: "todo", label: "งานของฉัน", href: hrefFor("todo", q) },
           { id: "active", label: "กำลังดำเนินการ", href: hrefFor("active", q) },
+          { id: "assigned", label: "การมอบหมายงาน", href: hrefFor("assigned", q) },
           { id: "unread", label: "ยังไม่อ่าน", href: hrefFor("unread", q) },
           { id: "mine", label: "บันทึกของฉัน", href: hrefFor("mine", q) },
           { id: "archive", label: "แฟ้มจัดเก็บ", href: hrefFor("archive", q) },

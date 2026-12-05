@@ -2,8 +2,8 @@
 // ไฟล์นี้ต้อง import ได้จาก node --test ตรง ๆ จึงห้ามใช้ alias @/
 import { isCategory } from "./types.ts";
 
-export type InboxFilter = "todo" | "active" | "unread" | "mine" | "archive" | "uncategorized" | "all";
-export const INBOX_FILTERS: readonly InboxFilter[] = ["todo", "active", "unread", "mine", "archive", "uncategorized", "all"];
+export type InboxFilter = "todo" | "active" | "assigned" | "unread" | "mine" | "archive" | "uncategorized" | "all";
+export const INBOX_FILTERS: readonly InboxFilter[] = ["todo", "active", "assigned", "unread", "mine", "archive", "uncategorized", "all"];
 
 
 export function isInboxFilter(v: unknown): v is InboxFilter {

@@ -13,6 +13,7 @@ import { formatReminderBody } from "../src/lib/saraban/push-text.ts";
 import { embedPng, endorsementLines, pngSizePt, receiveStampLines } from "../src/lib/saraban/stamp.ts";
 import { PDFDocument } from "pdf-lib";
 import { formatLineMessage, pushLineGroup } from "../src/lib/saraban/line.ts";
+import { inboxArgs, isInboxFilter } from "../src/lib/saraban/inbox.ts";
 import { isIsoDate, parseRegisterInput, receiveStampBox, validateRegister } from "../src/lib/saraban/register.ts";
 import { A4, endorsementPlacement, hasNoteLine, isUuid, placeAtTap, registryAction, registryRemark, toggleNoteLine, latestFile, parseNote, parseTargets, safeMessage, siteOrigin } from "../src/lib/saraban/book.ts";
 
@@ -897,4 +898,9 @@ test("runSequential: ทำครบทุกรายการ เก็บร�
   assert.deepEqual(done, ["a", "c"]);
   assert.deepEqual(r.failed, [{ item: "b", error: "Drive ขัดข้อง" }]);
   assert.deepEqual(progress, [1, 2, 3]);
+});
+
+test("ตัวกรองแท็บการมอบหมายงาน", () => {
+  assert.equal(isInboxFilter("assigned"), true);
+  assert.equal(inboxArgs({ q: "", filter: "assigned" }, 0)?.p_filter, "assigned");
 });

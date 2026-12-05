@@ -66,7 +66,7 @@ select public.saraban_endorse(pg_temp.get('b'), 'teachers', 'ทราบ', arra
 select public.saraban_endorse(pg_temp.get('d'), 'teachers', 'ทราบ', array[pg_temp.sid('teacher1@example.com')], null);
 do $$ begin
   assert public.saraban_auto_close_on(pg_temp.get('b')) is null, 'ยังอ่านไม่ครบ';
-  assert (select read_count || '/' || recipient_count from public.saraban_list(null, 'active', 0) where id = pg_temp.get('b')) = '0/2';
+  assert (select read_count || '/' || recipient_count from public.saraban_list(null, 'all', 0) where id = pg_temp.get('b')) = '0/2';
 end $$;
 
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a5');
