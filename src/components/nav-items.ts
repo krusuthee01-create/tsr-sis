@@ -4,7 +4,7 @@ import { ATTENDANCE_URL, PORTAL_URL } from "../lib/portal-links.ts";
 export type NavItem = {
   href: string;
   label: string;
-  icon: "home" | "check" | "subject" | "students" | "rooms" | "staff" | "reports" | "audit" | "settings" | "manual" | "nutrition" | "care" | "grades" | "sar" | "switch" | "timeclock" | "saraban" | "tasks" | "calendar" | "worklog";
+  icon: "home" | "check" | "subject" | "students" | "rooms" | "staff" | "reports" | "audit" | "settings" | "manual" | "nutrition" | "care" | "grades" | "sar" | "switch" | "timeclock" | "saraban" | "tasks" | "calendar" | "worklog" | "work";
   color: string;
   roles?: string[]; // ไม่ระบุ = ทุกคน
   needsTeaching?: boolean;
@@ -32,6 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/saraban", label: "สารบรรณ", icon: "saraban", color: "#FCA5A5" },
   { href: "/tasks", label: "ติดตามงาน", icon: "tasks", color: "#5EEAD4" },
   { href: "/calendar", label: "ปฏิทินโรงเรียน", icon: "calendar", color: "#67E8F9" },
+  { href: "/work", label: "ส่งแผน / บันทึกหลังสอน", icon: "work", color: "#93C5FD" },
   { href: "/worklog", label: "บันทึกการปฏิบัติงาน", icon: "worklog", color: "#BEF264" },
   { href: "/audit", label: "ประวัติการแก้ไข", icon: "audit", color: "#E2E8F0", roles: ["admin", "executive"] },
   { href: "/settings", label: "ตั้งค่าระบบ", icon: "settings", color: "#E2E8F0", roles: ["admin"] },

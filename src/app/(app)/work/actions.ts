@@ -1,0 +1,127 @@
+"use server";
+
+import { after } from "next/server";
+import { revalidatePath } from "next/cache";
+import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
+import { withBase } from "@/lib/base-path";
+import { pushToStaff } from "@/lib/saraban/push";
+import { DriveSetupError, driveFolderId, getFileMeta, trashFile } from "@/lib/saraban/drive";
+import { MAX_UPLOAD_BYTES } from "@/lib/saraban/types";
+import { WORK_KINDS, isWorkKind, type ImportItem } from "@/lib/work";
+
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+export type WorkInput = { kind: string; year: number; term: number; learning_area: string; subject_code: string; title: string; grade_label: string; note: string };
+
+const thai = (m: string | undefined, fallback: string) => (m && /[฀-๿]/.test(m) ? m : fallback);
+
+/** ครูสร้าง (ร่าง) หรือแก้ไขรายละเอียดงาน */
+export async function saveWork(id: string | null, input: WorkInput): Promise<Result<{ id: string }>> {
+  if (!id && !isWorkKind(input.kind)) return { ok: false, error: "ประเภทงานไม่ถูกต้อง" };
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("work_save", { p_id: id, p: input });
+  if (error || typeof data !== "string") return { ok: false, error: thai(error?.message, "บันทึกไม่สำเร็จ กรุณาลองใหม่") };
+  revalidatePath("/work");
+  return { ok: true, id: data };
+}
+
+/** หลังเบราว์เซอร์อัปโหลดเข้า Drive แล้ว: ตรวจว่าไฟล์เป็นของงานนี้จริง แล้วบันทึก (งานร่าง/ส่งคืน → รอตรวจ และแจ้ง ผอ.) */
+export async function finalizeWorkUpload(submissionId: string, driveFileId: string): Promise<Result<{ fileId: string }>> {
+  if (typeof submissionId !== "string" || typeof driveFileId !== "string" || !driveFileId) return { ok: false, error: "ข้อมูลไฟล์ไม่ถูกต้อง" };
+  const sb = await supabaseServer();
+  const [{ data: staffId }, { data: allowed }, { data: before }] = await Promise.all([
+    sb.rpc("my_staff_id"),
+    sb.rpc("work_can_upload", { p_id: submissionId }),
+    sb.from("work_submissions").select("status, kind, title").eq("id", submissionId).maybeSingle(),
+  ]);
+  if (typeof staffId !== "string") return { ok: false, error: "กรุณาเข้าสู่ระบบ" };
+  if (allowed !== true || !before) return { ok: false, error: "ไม่มีสิทธิ์อัปโหลดไฟล์ของงานนี้" };
+
+  let meta;
+  let folderId: string;
+  try {
+    folderId = await driveFolderId();
+    meta = await getFileMeta(driveFileId);
+  } catch (e) {
+    if (e instanceof DriveSetupError) return { ok: false, error: e.message };
+    return { ok: false, error: "ไม่พบไฟล์ที่อัปโหลด กรุณาอัปโหลดใหม่" };
+  }
+  const p = meta.appProperties;
+  if (!meta.parents.includes(folderId) || p.submissionId !== submissionId || p.kind !== "work" || p.uploader !== staffId) {
+    return { ok: false, error: "ไฟล์ไม่ตรงกับงานนี้ กรุณาอัปโหลดใหม่" };
+  }
+  if (meta.size <= 0 || meta.size > MAX_UPLOAD_BYTES) return { ok: false, error: "ขนาดไฟล์ไม่ถูกต้อง (ต้องไม่เกิน 30 MB)" };
+
+  const admin = supabaseAdmin();
+  const shortName = meta.name.includes(" - ") ? meta.name.slice(meta.name.indexOf(" - ") + 3) : meta.name;
+  const { data: fileId, error } = await admin.rpc("work_add_file", {
+    p_id: submissionId, p_drive_file_id: meta.id, p_name: shortName, p_size: meta.size, p_actor: staffId,
+  });
+  if (error || typeof fileId !== "string") {
+    console.error("work_add_file", error);
+    return { ok: false, error: error?.code === "23505" ? "ไฟล์นี้บันทึกไว้แล้ว" : thai(error?.message, "บันทึกไฟล์ไม่สำเร็จ กรุณาลองใหม่") };
+  }
+  // ส่งงานใหม่/ส่งงานที่แก้ไขแล้ว: แจ้ง ผอ.
+  if (before.status === "draft" || before.status === "returned") {
+    const [{ data: dirs }, { data: me }] = await Promise.all([sb.rpc("task_director_ids"), sb.rpc("my_profile")]);
+    const ids = ((dirs ?? []) as string[]).filter((d) => d !== staffId);
+    const kind = isWorkKind(before.kind) ? WORK_KINDS[before.kind].label : "งาน";
+    const who = (me as { first_name?: string } | null)?.first_name ?? "ครู";
+    if (ids.length) {
+      after(() => pushToStaff(ids, {
+        title: before.status === "returned" ? `${who} ส่ง${kind}ที่แก้ไขแล้ว` : `${who} ส่ง${kind}`,
+        body: before.title as string, url: withBase(`/work/${submissionId}`),
+      }).catch((e) => console.error("work push failed", (e as Error).message)));
+    }
+  }
+  revalidatePath("/work");
+  return { ok: true, fileId };
+}
+
+/** ครูลบไฟล์ (ก่อนอนุมัติ) — ไฟล์ใน Drive ย้ายลงถังขยะ */
+export async function removeWorkFile(fileId: string): Promise<Result> {
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("work_remove_file", { p_file: fileId });
+  if (error) return { ok: false, error: thai(error.message, "ลบไฟล์ไม่สำเร็จ") };
+  if (typeof data === "string" && data) after(() => trashFile(data).catch((e) => console.error("work trash", (e as Error).message)));
+  revalidatePath("/work");
+  return { ok: true };
+}
+
+/** ลบงาน (เจ้าของก่อนอนุมัติ หรือ ผอ.) */
+export async function deleteWork(id: string): Promise<Result> {
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("work_delete", { p_id: id });
+  if (error) return { ok: false, error: thai(error.message, "ลบไม่สำเร็จ") };
+  const files = (data ?? []) as string[];
+  if (files.length) after(async () => { for (const f of files) await trashFile(f).catch((e) => console.error("work trash", (e as Error).message)); });
+  revalidatePath("/work");
+  return { ok: true };
+}
+
+/** ผอ. บันทึกผลการตรวจ แล้วแจ้งครูเจ้าของงาน */
+export async function reviewWork(id: string, status: "approved" | "returned" | "pending", review: { strength?: string; development?: string; suggestion?: string }): Promise<Result> {
+  const sb = await supabaseServer();
+  const { data: owner, error } = await sb.rpc("work_review", { p_id: id, p_status: status, p_review: review });
+  if (error) return { ok: false, error: thai(error.message, "บันทึกผลไม่สำเร็จ") };
+  if (typeof owner === "string" && status !== "pending") {
+    const { data: w } = await sb.from("work_submissions").select("kind, title").eq("id", id).maybeSingle();
+    const kind = w && isWorkKind(w.kind) ? WORK_KINDS[w.kind].label : "งาน";
+    after(() => pushToStaff([owner], {
+      title: status === "approved" ? `${kind}ได้รับการอนุมัติแล้ว` : `${kind}ถูกส่งคืนให้แก้ไข`,
+      body: (w?.title as string) ?? "", url: withBase(`/work/${id}`),
+    }).catch((e) => console.error("work push failed", (e as Error).message)));
+  }
+  revalidatePath("/work");
+  return { ok: true };
+}
+
+/** นำเข้าข้อมูลจากระบบ GAS เดิม (ส่งทีละชุดจากเบราว์เซอร์) */
+export async function importWork(items: ImportItem[]): Promise<Result<{ inserted: number; updated: number }>> {
+  if (!Array.isArray(items) || items.length > 500) return { ok: false, error: "ข้อมูลมากเกินไป (ครั้งละไม่เกิน 500 รายการ)" };
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("work_import", { p: items });
+  if (error) return { ok: false, error: thai(error.message, "นำเข้าไม่สำเร็จ") };
+  revalidatePath("/work");
+  const r = data as { inserted: number; updated: number };
+  return { ok: true, inserted: r.inserted, updated: r.updated };
+}

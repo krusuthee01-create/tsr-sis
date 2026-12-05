@@ -231,7 +231,7 @@ export async function createUploadSession(opts: {
   /** ชนิดไฟล์ที่ผ่านการตรวจแล้ว (ไฟล์หลัก = application/pdf, สิ่งที่ส่งมาด้วย = ตาม attachments.ts) */
   mime: string;
   origin: string;
-  appProperties: { bookId: string; kind: string; uploader: string };
+  appProperties: Record<string, string>;
 }): Promise<string> {
   const dir = fakeDir();
   if (dir) {
@@ -387,4 +387,22 @@ export async function moveFile(id: string, toFolderId: string, newName?: string)
   if (res.status === 404) return "missing";
   if (!res.ok) throw new Error(`ย้ายไฟล์ใน Google Drive ไม่สำเร็จ (${res.status})`);
   return "moved";
+}
+
+/** ย้ายไฟล์ลงถังขยะของ Drive (กู้คืนได้ 30 วัน) — ไม่พบไฟล์ถือว่าสำเร็จ */
+export async function trashFile(id: string): Promise<void> {
+  assertFileId(id);
+  const dir = fakeDir();
+  if (dir) {
+    const { rm } = await import("node:fs/promises");
+    await rm(join(dir, `${id}.pdf`), { force: true });
+    await rm(join(dir, `${id}.json`), { force: true });
+    return;
+  }
+  const res = await fetch(`${API}/${id}?supportsAllDrives=true&fields=id`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${await getAccessToken()}`, "Content-Type": "application/json; charset=UTF-8" },
+    body: JSON.stringify({ trashed: true }),
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`ลบไฟล์ใน Google Drive ไม่สำเร็จ (${res.status})`);
 }

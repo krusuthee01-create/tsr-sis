@@ -1,0 +1,150 @@
+// ส่งงานครู (แผนการจัดการเรียนรู้ / บันทึกหลังสอน) — ค่าคงที่และฟังก์ชันล้วน (ใช้ได้ทั้งเซิร์ฟเวอร์และเบราว์เซอร์ ทดสอบด้วย node ได้)
+
+export const WORK_KINDS = {
+  lesson_plan: { label: "แผนการจัดการเรียนรู้", short: "แผนฯ", unit: "แผน", color: "#1D4ED8" },
+  post_teaching: { label: "บันทึกหลังสอน", short: "บันทึกฯ", unit: "ครั้ง", color: "#7C3AED" },
+} as const;
+export type WorkKind = keyof typeof WORK_KINDS;
+export const isWorkKind = (v: unknown): v is WorkKind => typeof v === "string" && v in WORK_KINDS;
+
+export const WORK_STATUS = {
+  draft: { label: "ยังไม่ส่ง (ร่าง)", tone: "gray" },
+  pending: { label: "รอตรวจ", tone: "amber" },
+  approved: { label: "อนุมัติแล้ว", tone: "green" },
+  returned: { label: "ส่งคืนแก้ไข", tone: "red" },
+} as const;
+export type WorkStatus = keyof typeof WORK_STATUS;
+
+/** กลุ่มสาระมาตรฐาน (ชื่อเดียวกับระบบเดิม เพื่อให้ข้อมูลเก่าและใหม่จัดกลุ่มรวมกันได้) */
+export const LEARNING_AREAS = [
+  "ภาษาไทย", "คณิตศาสตร์", "วิทยาศาสตร์และเทคโนโลยี", "สังคมศึกษา ศาสนา และวัฒนธรรม", "สุขศึกษาและพลศึกษา",
+  "ศิลปะ", "การงานอาชีพ", "ภาษาต่างประเทศ", "ปฐมวัย", "กิจกรรมพัฒนาผู้เรียน",
+] as const;
+
+const AREA_ALIAS: Record<string, string> = {
+  "วิทยาศาสตร์": "วิทยาศาสตร์และเทคโนโลยี", "คอมพิวเตอร์": "วิทยาศาสตร์และเทคโนโลยี", "เทคโนโลยี": "วิทยาศาสตร์และเทคโนโลยี",
+  "สังคมศึกษา ศาสนาและวัฒนธรรม": "สังคมศึกษา ศาสนา และวัฒนธรรม", "สังคมศึกษา": "สังคมศึกษา ศาสนา และวัฒนธรรม",
+  "ภาษาอังกฤษ": "ภาษาต่างประเทศ", "ภาษาจีน": "ภาษาต่างประเทศ", "อนุบาล": "ปฐมวัย",
+};
+
+/** แปลงชื่อกลุ่มสาระเป็นชื่อมาตรฐาน (ไม่รู้จักคืนค่าเดิมที่ตัดช่องว่าง) */
+export function normalizeArea(raw: string | null | undefined): string | null {
+  const s = (raw ?? "").trim().replace(/\s+/g, " ");
+  if (!s) return null;
+  return AREA_ALIAS[s] ?? s;
+}
+
+/** ระดับชั้นจากรหัสวิชา/ชื่อหน่วย/ชื่อไฟล์ เช่น "ค16101" → ป.6 · "อ.3 แผนที่ 1" → อ.3 (วิธีเดียวกับระบบเดิม) */
+export function gradeLabelOf(...texts: (string | null | undefined)[]): string | null {
+  const text = texts.filter(Boolean).join(" ");
+  const p = text.match(/(?:ป\.?\s*|ประถมศึกษาปีที่\s*)([1-6])/);
+  if (p) return `ป.${p[1]}`;
+  const k = text.match(/(?:อ\.\s*|อนุบาล(?:ปีที่)?\s*)([1-3])/);
+  if (k) return `อ.${k[1]}`;
+  for (const t of texts) {
+    const code = (t ?? "").replace(/[\s.]/g, "").match(/^[^\d]*[12]([1-6])\d{3}$/);
+    if (code) return `ป.${code[1]}`;
+  }
+  return null;
+}
+
+/** ข้อความสำเร็จรูปของผู้ตรวจ */
+export const QUICK_TEXT: Record<WorkKind, { label: string; field: "strength" | "development" | "suggestion"; text: string }[]> = {
+  lesson_plan: [
+    { label: "ข้อเสนอแนะมาตรฐาน", field: "suggestion", text: "เห็นควรอนุมัติให้ใช้ในการจัดกิจกรรมการเรียนการสอนได้ โดยเน้นการจัดกระบวนการเรียนรู้เชิงรุก (Active Learning) ที่ให้ผู้เรียนได้ปฏิบัติจริง" },
+    { label: "จุดเด่น: กิจกรรมหลากหลาย", field: "strength", text: "กิจกรรมการเรียนรู้หลากหลาย สอดคล้องกับจุดประสงค์การเรียนรู้ ผู้เรียนได้ลงมือปฏิบัติจริง" },
+    { label: "ควรพัฒนา: การวัดประเมินผล", field: "development", text: "ควรระบุเครื่องมือและเกณฑ์การวัดและประเมินผลให้ชัดเจน สอดคล้องกับจุดประสงค์การเรียนรู้" },
+  ],
+  post_teaching: [
+    { label: "ทราบ/เห็นควรนำไปใช้", field: "suggestion", text: "ทราบ/เห็นควรนำไปใช้ในการจัดกิจกรรมการเรียนรู้ต่อไป" },
+    { label: "จัดกิจกรรมได้ดี", field: "suggestion", text: "จัดกิจกรรมการเรียนรู้ได้สอดคล้องกับจุดประสงค์การเรียนรู้ ผู้เรียนมีความสนใจและมีส่วนร่วมดีมาก ควรรักษาระดับการจัดกิจกรรมนี้ไว้" },
+  ],
+};
+
+/** Gemini Gem ช่วยวิเคราะห์แผน (ลิงก์เดียวกับระบบเดิม) */
+export const AI_GEM_URL = "https://gemini.google.com/gem/1K4J-RzySrTQEGT7dTJTeMKdebIEPdZCx?usp=sharing";
+
+/** ภาคเรียนปัจจุบันจากตาราง terms: ภาคที่ครอบคลุมวันนี้ → ภาคล่าสุดที่เริ่มแล้ว → ภาค 1 ของปีในตั้งค่า */
+export function currentTermOf(terms: { year: number; term: number; start_date: string; end_date: string }[], today: string, fallbackYear: number): { year: number; term: number } {
+  const inRange = terms.find((t) => t.start_date <= today && today <= t.end_date);
+  if (inRange) return { year: inRange.year, term: inRange.term };
+  const started = terms.filter((t) => t.start_date <= today).sort((a, b) => b.start_date.localeCompare(a.start_date))[0];
+  return started ? { year: started.year, term: started.term } : { year: fallbackYear, term: 1 };
+}
+
+const PREFIXES = ["ว่าที่ร้อยตรีหญิง", "ว่าที่ร้อยตรี", "นางสาว", "นาง", "นาย", "น.ส.", "ดร."];
+
+/** ชื่อสำหรับจับคู่ (ตัดคำนำหน้าและช่องว่าง) เช่น "นางสาว สมใจ  ใจดี" → "สมใจใจดี" */
+export function nameKey(raw: string | null | undefined): string {
+  let s = (raw ?? "").trim();
+  for (let again = true; again;) {
+    again = false;
+    for (const p of PREFIXES) if (s.startsWith(p)) { s = s.slice(p.length).trim(); again = true; }
+  }
+  return s.replace(/\s+/g, "");
+}
+
+/** สรุปการส่งงานของครูหนึ่งคน (หน้าติดตามรายเดือน) */
+export function trackStatus(plans: number, records: number): { label: string; tone: "green" | "blue" | "purple" | "red" } {
+  if (plans > 0 && records > 0) return { label: "ส่งครบแล้ว", tone: "green" };
+  if (plans > 0) return { label: "ส่งเฉพาะแผนฯ", tone: "blue" };
+  if (records > 0) return { label: "ส่งเฉพาะบันทึกฯ", tone: "purple" };
+  return { label: "ยังไม่ส่ง", tone: "red" };
+}
+
+/** แปลงแถวจากชีตระบบเดิม (LessonPlans/PostRecords) เป็นข้อมูลนำเข้า — คืน null เมื่อแถวไม่สมบูรณ์ */
+export type LegacyRow = Record<string, unknown>;
+export type ImportItem = {
+  legacy_id: string; kind: WorkKind; staff_id: string; year: number; term: number; learning_area: string | null;
+  subject_code: string | null; title: string; grade_label: string | null; status: WorkStatus; review: Record<string, string>;
+  reviewed_by_name: string | null; reviewed_at: string | null; submitted_at: string; file_url: string | null; file_name: string | null;
+};
+
+const str = (v: unknown) => (v == null ? "" : String(v).trim());
+
+/** วันที่จากชีต: Date / ตัวเลข serial ของ Excel / "dd/MM/yyyy HH:mm:ss" / ISO — ปี พ.ศ. แปลงเป็น ค.ศ. · คืน ISO (+07:00) */
+export function legacyDate(v: unknown): string | null {
+  let y: number, mo: number, d: number, h = 0, mi = 0, s = 0;
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    y = v.getFullYear(); mo = v.getMonth() + 1; d = v.getDate(); h = v.getHours(); mi = v.getMinutes(); s = v.getSeconds();
+  } else if (typeof v === "number" && v > 20000 && v < 300000) {
+    const ms = Math.round((v - 25569) * 86400000);
+    const t = new Date(ms);
+    y = t.getUTCFullYear(); mo = t.getUTCMonth() + 1; d = t.getUTCDate(); h = t.getUTCHours(); mi = t.getUTCMinutes(); s = t.getUTCSeconds();
+  } else {
+    const t = str(v);
+    let m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m) { d = +m[1]; mo = +m[2]; y = +m[3]; h = +(m[4] ?? 0); mi = +(m[5] ?? 0); s = +(m[6] ?? 0); }
+    else if ((m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/))) { y = +m[1]; mo = +m[2]; d = +m[3]; h = +(m[4] ?? 0); mi = +(m[5] ?? 0); s = +(m[6] ?? 0); }
+    else return null;
+  }
+  if (y > 2400) y -= 543;
+  if (!(y > 2000 && y < 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return null;
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${y}-${p(mo)}-${p(d)}T${p(h)}:${p(mi)}:${p(s)}+07:00`;
+}
+
+export function legacyToImport(kind: WorkKind, row: LegacyRow, staffId: string): ImportItem | null {
+  const id = str(row.ID);
+  const submitted = legacyDate(row.Timestamp);
+  const year = Math.round(Number(row.Year));
+  const term = Math.round(Number(row.Semester));
+  if (!id || !submitted || !(year > 2500 && year < 2700) || (term !== 1 && term !== 2)) return null;
+  const st = str(row.Status);
+  const status: WorkStatus = st === "อนุมัติ" ? "approved" : st === "ไม่อนุมัติ" ? "returned" : "pending";
+  const review: Record<string, string> = {};
+  const put = (k: string, v: unknown) => { const t = str(v).replace(/^"+|"+$/g, "").trim(); if (t && t !== "-") review[k] = t; };
+  if (kind === "lesson_plan") {
+    put("strength", row.Strength); put("development", row.Development); put("suggestion", row.Suggestion);
+    for (let i = 1; i <= 8; i++) put(`eval${i}`, row[`Eval${i}`]);
+  } else put("suggestion", row.AdminSuggestion);
+  const code = str(row.SubjectCode) || null;
+  const title = str(row.SubjectName) || str(row.FileName) || "-";
+  const url = str(row.FileURL);
+  return {
+    legacy_id: id, kind, staff_id: staffId, year, term, learning_area: normalizeArea(str(row.SubjectGroup)), subject_code: code,
+    title: title.slice(0, 300), grade_label: gradeLabelOf(title, str(row.FileName), code) ?? (normalizeArea(str(row.SubjectGroup)) === "ปฐมวัย" ? "ปฐมวัย" : null),
+    status, review, reviewed_by_name: str(row.EvaluatedBy) || null, reviewed_at: status === "pending" ? null : legacyDate(row.EvaluatedAt),
+    submitted_at: submitted, file_url: /^https:\/\/(drive|docs)\.google\.com\//.test(url) ? url : null, file_name: str(row.FileName) || null,
+  };
+}

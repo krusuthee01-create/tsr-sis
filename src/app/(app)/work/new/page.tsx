@@ -1,0 +1,22 @@
+import { getProfile } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/page-header";
+import { WORK_KINDS, isWorkKind } from "@/lib/work";
+import { termContext } from "../data";
+import { formHelpers } from "../form-data";
+import { WorkForm } from "../work-form";
+
+export const metadata = { title: "ส่งงาน" };
+
+export default async function NewWorkPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+  const sp = await searchParams;
+  const kind = isWorkKind(sp.kind) ? sp.kind : "lesson_plan";
+  const [profile, terms] = await Promise.all([getProfile(), termContext()]);
+  const { subjects, area } = await formHelpers(profile?.id ?? "", terms.current.year, terms.current.term);
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-4">
+      <PageHeader title={`ส่ง${WORK_KINDS[kind].label}`} module="work" back="/work" help="work" subtitle="กรอกรายละเอียดแล้วแนบไฟล์ ผู้บริหารจะได้รับแจ้งเตือนทันที" />
+      <WorkForm id={null} kind={kind} terms={terms.options} subjects={subjects}
+        initial={{ kind, year: terms.current.year, term: terms.current.term, learning_area: area, subject_code: "", title: "", grade_label: "", note: "" }} />
+    </div>
+  );
+}

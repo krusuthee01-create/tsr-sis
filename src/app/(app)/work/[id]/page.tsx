@@ -1,0 +1,139 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowSquareOut, FileText, Printer, PencilSimple } from "@phosphor-icons/react/dist/ssr";
+import { getProfile, supabaseServer } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/page-header";
+import { Card, SectionTitle } from "@/components/ui";
+import { formatThaiDateTime } from "@/lib/thai-date";
+import { withBase } from "@/lib/base-path";
+import { WORK_KINDS, isWorkKind, type WorkKind, type WorkStatus } from "@/lib/work";
+import { canReviewWork, fullName, type StaffName } from "../data";
+import { StatusBadge } from "../status-badge";
+import { OwnerActions, RemoveFileButton, ReviewPanel } from "./work-actions";
+
+export const metadata = { title: "รายละเอียดงาน" };
+
+type FileRow = { id: string; name: string; size: number | null; drive_file_id: string | null; external_url: string | null; created_at: string };
+type EventRow = { id: number; action: string; actor_name: string | null; note: string | null; created_at: string };
+const ACTION: Record<string, string> = { submit: "ส่งงาน", resubmit: "ส่งงานที่แก้ไขแล้ว", approve: "อนุมัติ", return: "ส่งคืนแก้ไข", file: "แนบไฟล์เพิ่ม", unfile: "ลบไฟล์" };
+
+/** รหัสไฟล์จากลิงก์ Google Drive ของระบบเดิม (ใช้แสดงตัวอย่างแบบ /preview) */
+const legacyPreview = (url: string | null) => url?.match(/\/file\/d\/([A-Za-z0-9_-]+)/)?.[1] ?? url?.match(/[?&]id=([A-Za-z0-9_-]+)/)?.[1] ?? null;
+
+export default async function WorkDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string }> }) {
+  const { id } = await params;
+  const sp = await searchParams;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const sb = await supabaseServer();
+  const [profile, { data: w }, { data: files }, { data: events }] = await Promise.all([
+    getProfile(),
+    sb.from("work_submissions").select("*, staff:staff!work_submissions_staff_id_fkey(prefix, first_name, last_name, position, academic_rank)").eq("id", id).maybeSingle(),
+    sb.from("work_files").select("id, name, size, drive_file_id, external_url, created_at").eq("submission_id", id).order("created_at", { ascending: false }),
+    sb.from("work_events").select("id, action, actor_name, note, created_at").eq("submission_id", id).order("id", { ascending: false }),
+  ]);
+  if (!w || !isWorkKind(w.kind)) notFound();
+  const staff = w.staff as (StaffName & { position: string | null; academic_rank: string | null }) | null;
+  const kind = w.kind as WorkKind;
+  const k = WORK_KINDS[kind];
+  const status = w.status as WorkStatus;
+  const owner = w.staff_id === profile?.id;
+  const reviewer = canReviewWork(profile);
+  const fl = (files ?? []) as FileRow[];
+  const review = (w.review ?? {}) as Record<string, string>;
+  const first = fl.find((f) => f.drive_file_id && /\.pdf$/i.test(f.name)) ?? fl.find((f) => f.drive_file_id && /\.(png|jpe?g)$/i.test(f.name));
+  const legacy = !first ? legacyPreview(fl.find((f) => f.external_url)?.external_url ?? null) : null;
+  const previewSrc = first ? withBase(`/work/api/file/${first.id}`) : legacy ? `https://drive.google.com/file/d/${legacy}/preview` : null;
+
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-4">
+      <PageHeader title={k.label} module="work" back="/work" help="work" subtitle={`${fullName(staff)} · ภาคเรียนที่ ${w.term}/${w.year}`}
+        actions={w.kind === "lesson_plan" && status !== "draft" ? (
+          <Link href={`/work/${id}/print`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/20 px-3 font-bold hover:bg-white/30"><Printer size={20} /> พิมพ์บันทึกข้อความ</Link>
+        ) : undefined} />
+      {sp.sent && status === "pending" && <p className="rounded-xl bg-green-50 p-3 font-semibold text-green-800" role="status">ส่งงานเรียบร้อยแล้ว ผู้บริหารได้รับแจ้งเตือนแล้ว</p>}
+      {status === "draft" && owner && <p className="rounded-xl bg-amber-50 p-3 font-semibold text-amber-900" role="status">งานนี้ยังไม่ได้ส่ง — แนบไฟล์อย่างน้อย 1 ไฟล์ ระบบจะส่งให้ผู้บริหารตรวจทันที</p>}
+      {status === "returned" && owner && <p className="rounded-xl bg-red-50 p-3 font-semibold text-red-800" role="status">ผู้บริหารส่งคืนให้แก้ไข — อ่านข้อเสนอแนะด้านล่าง แล้วแนบไฟล์ที่แก้ไขแล้ว ระบบจะส่งให้ตรวจอีกครั้ง</p>}
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="flex flex-col gap-4">
+          {previewSrc && (
+            <Card className="overflow-hidden p-0 md:p-0">
+              <iframe src={previewSrc} title="ตัวอย่างเอกสาร" className="h-[70vh] w-full bg-slate-100" />
+            </Card>
+          )}
+          <Card>
+            <SectionTitle>ไฟล์ ({fl.length})</SectionTitle>
+            {fl.length ? (
+              <ul className="flex flex-col gap-2">
+                {fl.map((f) => (
+                  <li key={f.id} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                    <FileText size={20} className="shrink-0 text-navy-700" />
+                    <a href={withBase(`/work/api/file/${f.id}`)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-semibold text-navy-700 hover:underline">{f.name}</a>
+                    {f.external_url && <span className="text-xs text-muted">จากระบบเดิม</span>}
+                    <ArrowSquareOut size={18} className="text-muted" />
+                    {owner && status !== "approved" && f.drive_file_id && <RemoveFileButton fileId={f.id} name={f.name} />}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-muted">ยังไม่มีไฟล์</p>}
+            {owner && status !== "approved" && <OwnerActions id={id} status={status} />}
+          </Card>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <Card className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2"><span className="text-sm text-muted">สถานะ</span><StatusBadge status={status} /></div>
+            <Info label="ครูผู้สอน" value={fullName(staff)} />
+            <Info label="ตำแหน่ง" value={[staff?.position, staff?.academic_rank].filter(Boolean).join(" ") || "-"} />
+            <Info label="กลุ่มสาระ" value={w.learning_area ?? "-"} />
+            <Info label="รหัสวิชา / ชั้น" value={[w.subject_code, w.grade_label].filter(Boolean).join(" · ") || "-"} />
+            <Info label="รายวิชา / หน่วย" value={w.title} />
+            {w.note && <Info label="หมายเหตุจากครู" value={w.note} />}
+            <Info label="วันที่ส่ง" value={w.submitted_at ? formatThaiDateTime(w.submitted_at) : "-"} />
+            {owner && status !== "approved" && (
+              <Link href={`/work/${id}/edit`} className="mt-1 inline-flex items-center gap-1 self-start text-sm font-semibold text-navy-700 hover:underline"><PencilSimple size={16} /> แก้ไขรายละเอียด</Link>
+            )}
+          </Card>
+
+          {(review.strength || review.development || review.suggestion) && !reviewer && (
+            <Card className="flex flex-col gap-2">
+              <SectionTitle>ความเห็นของผู้บริหาร</SectionTitle>
+              {review.strength && <Info label="จุดเด่น" value={review.strength} />}
+              {review.development && <Info label="จุดที่ควรพัฒนา" value={review.development} />}
+              {review.suggestion && <Info label="ข้อเสนอแนะ" value={review.suggestion} />}
+              {w.reviewed_at && <p className="text-sm text-muted">{w.reviewed_by_name ?? ""} · {formatThaiDateTime(w.reviewed_at)}</p>}
+            </Card>
+          )}
+
+          {reviewer && status !== "draft" && (
+            <ReviewPanel id={id} kind={kind} status={status} initial={{ strength: review.strength ?? "", development: review.development ?? "", suggestion: review.suggestion ?? "" }} />
+          )}
+
+          {(events ?? []).length > 0 && (
+            <Card>
+              <SectionTitle>ประวัติ</SectionTitle>
+              <ol className="flex flex-col gap-2 text-sm">
+                {((events ?? []) as EventRow[]).map((e) => (
+                  <li key={e.id} className="border-l-2 border-sky-200 pl-3">
+                    <span className="font-semibold">{ACTION[e.action] ?? e.action}</span> · {e.actor_name ?? "-"}
+                    <div className="text-muted">{formatThaiDateTime(e.created_at)}{e.note ? ` · ${e.note}` : ""}</div>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          )}
+          {(owner || reviewer) && (status !== "approved" || reviewer) && <OwnerActions id={id} status={status} deleteOnly />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col">
+      <span className="text-sm text-muted">{label}</span>
+      <span className="whitespace-pre-line">{value}</span>
+    </div>
+  );
+}
