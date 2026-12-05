@@ -82,6 +82,8 @@ export default async function HomePage() {
         );
       })}
 
+      <WorkAlerts staffId={profile?.id ?? ""} director={profile?.saraban_role === "director"} today={today} />
+
       {alerts.length > 0 && (
         <Card className="bg-pink-50">
           <SectionTitle>นักเรียนที่ควรติดตาม</SectionTitle>
@@ -131,6 +133,53 @@ export default async function HomePage() {
 
       {isLeader && <SchoolToday progress={progress} schoolDay={!!schoolDay} />}
     </div>
+  );
+}
+
+/** งานจาก ผอ.: ครูเห็นงานของตนที่เลย/ใกล้กำหนด ผอ. เห็นจำนวนงานที่เลยกำหนดและติดปัญหาทั้งโรงเรียน */
+async function WorkAlerts({ staffId, director, today }: { staffId: string; director: boolean; today: string }) {
+  if (!staffId) return null;
+  const sb = await supabaseServer();
+  const soon = addDays(today, 3);
+  const { data } = await sb.from("task_assignees").select("status, tasks!inner(id, title, due_date, cancelled)")
+    .eq("staff_id", staffId).neq("status", "done").eq("tasks.cancelled", false).not("tasks.due_date", "is", null).lte("tasks.due_date", soon);
+  const mine = ((data ?? []) as unknown as { tasks: { id: string; title: string; due_date: string } }[]).map((r) => r.tasks).sort((a, b) => a.due_date.localeCompare(b.due_date));
+  let late = 0, blocked = 0;
+  if (director) {
+    const { data: all } = await sb.from("task_assignees").select("status, tasks!inner(due_date, cancelled)").neq("status", "done").eq("tasks.cancelled", false);
+    for (const r of (all ?? []) as unknown as { status: string; tasks: { due_date: string | null } }[]) {
+      if (r.status === "blocked") blocked++;
+      else if (r.tasks.due_date && r.tasks.due_date < today) late++;
+    }
+  }
+  if (!mine.length && !late && !blocked) return null;
+  return (
+    <Card className="bg-teal-50">
+      <SectionTitle action={<Link href="/tasks" className="text-sm font-semibold text-teal-800 underline">ดูทั้งหมด</Link>}>งานที่ต้องติดตาม</SectionTitle>
+      {(late > 0 || blocked > 0) && (
+        <Link href="/tasks" className="mb-2 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 hover:bg-teal-100/50">
+          <Warning size={26} weight="duotone" className="shrink-0 text-red-600" />
+          <span className="flex-1 font-semibold">{[late && `เลยกำหนด ${late} รายการ`, blocked && `ครูแจ้งติดปัญหา ${blocked} รายการ`].filter(Boolean).join(" · ")}</span>
+          <CaretRight size={20} className="text-teal-700" />
+        </Link>
+      )}
+      <ul className="flex flex-col gap-2">
+        {mine.map((t) => (
+          <li key={t.id}>
+            <Link href={`/tasks/${t.id}`} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 hover:bg-teal-100/50">
+              <ClipboardText size={26} weight="duotone" className={`shrink-0 ${t.due_date < today ? "text-red-600" : "text-amber-600"}`} />
+              <span className="flex-1">
+                <span className="block font-semibold">{t.title}</span>
+                <span className={`text-sm ${t.due_date < today ? "font-bold text-red-700" : "text-amber-800"}`}>
+                  {t.due_date < today ? "เลยกำหนดส่ง" : t.due_date === today ? "ครบกำหนดวันนี้" : "กำหนดส่ง"} {formatThaiDate(t.due_date)}
+                </span>
+              </span>
+              <CaretRight size={20} className="text-teal-700" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

@@ -15,6 +15,9 @@ export const MODULE_COLORS = {
   system: "#334155",
   manual: "#DB2777",
   saraban: "#B91C1C",
+  tasks: "#0F766E",
+  calendar: "#0E7490",
+  worklog: "#4D7C0F",
 } as const;
 
 /** หัวหน้าจอสีประจำโมดูล พร้อมปุ่มย้อนกลับและปุ่ม ? */
