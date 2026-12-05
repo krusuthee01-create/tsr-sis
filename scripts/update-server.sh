@@ -60,6 +60,14 @@ else
   ok "บริการ $SERVICE ทำงานแล้ว"
 fi
 
+# ทุกครั้งที่ build จะเหลือ image รุ่นเก่า (~300–500 MB) ค้างในเครื่อง — ลบเฉพาะที่ไม่มีใครใช้แล้ว
+# และแคช build ที่เก่ากว่า 7 วัน (เก็บแคชล่าสุดไว้ให้ build ครั้งหน้าเร็ว) ไม่แตะ container/volume/ข้อมูลใด ๆ
+docker image prune -f >/dev/null 2>&1 || true
+docker builder prune -f --filter until=168h >/dev/null 2>&1 || true
+DISK=$(df -h / | awk 'NR==2 {print $4 " ว่าง จาก " $2 " (ใช้ " $5 ")"}')
+MEM=$(free -h | awk '/^Mem:/ {print $7 " ว่าง จาก " $2}')
+ok "พื้นที่ดิสก์: $DISK · หน่วยความจำ: $MEM"
+
 if [ -n "$MIGRATIONS" ]; then
   printf '\n\033[1;33m⚠ มีไฟล์ฐานข้อมูลใหม่/แก้ไข ต้องรันใน Supabase › SQL Editor ตามลำดับ:\033[0m\n'
   echo "$MIGRATIONS" | sed 's/^/   • /'
