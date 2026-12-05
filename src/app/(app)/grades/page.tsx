@@ -226,18 +226,72 @@ async function StatsTab({ classroom, year, term }: { classroom: Room; year: numb
         <PrintButton />
       </div>
       <DistTable rows={[...labeled, total]} first="รายวิชา" />
+      <UnitAnalysis classroomId={classroom.id} year={year} term={term} />
     </Card>
+  );
+}
+
+/** คะแนนเฉลี่ยรายหน่วย/ตัวชี้วัด (ร้อยละของคะแนนเต็ม) ช่วยหาจุดที่ต้องสอนซ่อมเสริม */
+async function UnitAnalysis({ classroomId, year, term }: { classroomId: number; year: number; term: number }) {
+  if (term === 0) return null;
+  const sb = await supabaseServer();
+  const [{ data: heads }, { data: scores }] = await Promise.all([
+    sb.from("grade_units").select("subject_id, items, subjects(code, name)").eq("classroom_id", classroomId).eq("year", year).eq("term", term),
+    sb.from("grade_results").select("subject_id, unit_scores").eq("classroom_id", classroomId).eq("year", year).eq("term", term).not("unit_scores", "is", null),
+  ]);
+  const hs = ((heads ?? []) as unknown as { subject_id: number; items: { label: string; max: number | null }[]; subjects: { code: string; name: string } }[])
+    .sort((a, b) => a.subjects.code.localeCompare(b.subjects.code, "th"));
+  if (!hs.length) return null;
+  const all = (scores ?? []) as { subject_id: number; unit_scores: (number | null)[] }[];
+  return (
+    <div className="border-t border-line px-4 py-3">
+      <SectionTitle>คะแนนระหว่างเรียนรายหน่วย (เฉลี่ยร้อยละของคะแนนเต็ม · สีแดง = ต่ำกว่า 60%)</SectionTitle>
+      <div className="flex flex-col gap-2">
+        {hs.map((h) => {
+          const list = all.filter((x) => x.subject_id === h.subject_id);
+          return (
+            <div key={h.subject_id} className="flex flex-wrap items-center gap-1.5 text-sm">
+              <span className="w-44 shrink-0 font-semibold">{h.subjects.code} {h.subjects.name}</span>
+              {h.items.map((it, i) => {
+                const vals = list.map((x) => x.unit_scores[i]).filter((v): v is number => v !== null && v !== undefined);
+                const pct = it.max && vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length / it.max) * 100) : null;
+                return <span key={i} title={`${it.label} คะแนนเต็ม ${it.max ?? "-"} · ${vals.length} คน`}
+                  className={`rounded-lg px-2 py-0.5 text-xs font-semibold ${pct === null ? "bg-slate-100 text-slate-500" : pct < 60 ? "bg-red-100 text-red-800" : pct < 75 ? "bg-amber-100 text-amber-900" : "bg-green-100 text-green-800"}`}>
+                  {it.label.replace("หน่วยที่ ", "ห.")} {pct ?? "-"}{pct !== null ? "%" : ""}</span>;
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
 async function FollowupTab({ classroom, year, term }: { classroom: Room; year: number; term: number }) {
   const { students, rows } = await roomData(classroom.id, year, term);
   const bad = rows.filter((r) => r.grade === "0" || r.grade === "ร" || r.grade === "มส");
-  if (!bad.length) return <EmptyState title="ไม่มีนักเรียนที่ได้ 0 ร หรือ มส 🎉">{rows.length ? "" : `ยังไม่มีผลการเรียน ${TERM_LABEL[term]} ของห้องนี้`}</EmptyState>;
+  // เวลาเรียนตาม ปพ.5 ต่ำกว่า 80% = เสี่ยงไม่มีสิทธิ์สอบ (มส)
+  const sb = await supabaseServer();
+  const { data: att } = term === 0 ? { data: [] } : await sb.from("pp5_attendance_terms").select("student_id, school_days, present").eq("classroom_id", classroom.id).eq("year", year).eq("term", term);
+  const low = ((att ?? []) as { student_id: string; school_days: number; present: number }[])
+    .map((a) => ({ ...a, pct: a.school_days ? Math.round((a.present / a.school_days) * 1000) / 10 : 100 })).filter((a) => a.pct < 80);
+  const lowList = low.length > 0 && (
+    <Card className="mb-3 p-0 md:p-0">
+      <p className="border-b border-line px-4 py-3 font-semibold text-red-800">เวลาเรียนต่ำกว่า 80% (ตาม ปพ.5) {low.length} คน — เสี่ยง มส</p>
+      <ul className="divide-y divide-slate-100">
+        {low.map((a) => { const st = students.find((x) => x.student_id === a.student_id); return st && (
+          <li key={a.student_id} className="flex items-center gap-2 px-4 py-2.5">
+            <Link href={`/students/${a.student_id}?tab=grades`} className="flex-1 font-semibold hover:underline">{st.number ?? "-"}. {fullName(st, true)}</Link>
+            <span className="rounded-full bg-red-100 px-2.5 py-1 text-sm font-bold text-red-800">มา {a.present}/{a.school_days} วัน ({a.pct}%)</span>
+          </li>); })}
+      </ul>
+    </Card>
+  );
+  if (!bad.length) return <>{lowList}<EmptyState title="ไม่มีนักเรียนที่ได้ 0 ร หรือ มส 🎉">{rows.length ? "" : `ยังไม่มีผลการเรียน ${TERM_LABEL[term]} ของห้องนี้`}</EmptyState></>;
   const name = new Map(students.map((s) => [s.student_id, s]));
   const grouped = [...new Set(bad.map((r) => r.student_id))].map((id) => ({ s: name.get(id), items: bad.filter((r) => r.student_id === id) }));
   return (
-    <Card className="p-0 md:p-0">
+    <>{lowList}<Card className="p-0 md:p-0">
       <p className="border-b border-line px-4 py-3 font-semibold">ต้องแก้ไขผลการเรียน {grouped.length} คน {bad.length} รายวิชา</p>
       <ul className="divide-y divide-slate-100">
         {grouped.map(({ s, items }) => s && (
@@ -247,7 +301,7 @@ async function FollowupTab({ classroom, year, term }: { classroom: Room; year: n
           </li>
         ))}
       </ul>
-    </Card>
+    </Card></>
   );
 }
 

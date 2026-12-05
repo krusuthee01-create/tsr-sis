@@ -3,6 +3,7 @@
 \i supabase/migrations/0006_care.sql
 -- ไฟล์ต้องรันซ้ำได้
 \i supabase/migrations/0007_grades.sql
+\i supabase/migrations/0019_pp5_full.sql
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000a', 'admin@example.com', '{"full_name":"วิไล ใจงาม"}'),

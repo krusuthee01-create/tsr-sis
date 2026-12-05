@@ -97,6 +97,8 @@ $$;
 -- p_subjects: [{code,name,hours,area,grade}]
 -- p_students: [{citizen_id, number, results:[{code,term,mid,final,total,percent,grade}], assessments:[{term,kind,items,result}]}]
 -- ---------------------------------------------------------------------
+-- รุ่นใหม่ (0019) มีพารามิเตอร์ p_units เพิ่ม: ลบก่อนเพื่อไม่ให้มีสองรุ่นซ้อนกัน (ถ้ารันไฟล์นี้ซ้ำ ให้รัน 0019 ตามด้วย)
+drop function if exists public.import_pp5(integer, smallint, text, jsonb, jsonb, boolean, jsonb);
 create or replace function public.import_pp5(p_classroom integer, p_term smallint, p_file_name text,
   p_subjects jsonb, p_students jsonb, p_dry_run boolean default true)
 returns jsonb

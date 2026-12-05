@@ -33,5 +33,12 @@ export async function readSheet(file: File, sheetName?: string): Promise<{ rows:
 export async function readWorkbook(file: File, sheets: string[]): Promise<(name: string) => unknown[][] | null> {
   const XLSX = await import("xlsx");
   const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: false, dense: true, sheets });
-  return (name) => (wb.Sheets[name] ? XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: true }) : null);
+  return (name) => {
+    const ws = wb.Sheets[name];
+    if (!ws) return null;
+    // เริ่มอ่านที่ A1 เสมอ: ถ้าแถวบนสุดของชีตว่าง ไลบรารีจะเริ่มจากแถวแรกที่มีข้อมูล ทำให้เลขแถวเลื่อน
+    const range = ws["!ref"] ? XLSX.utils.decode_range(ws["!ref"]) : null;
+    if (range) { range.s.r = 0; range.s.c = 0; }
+    return XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null, blankrows: true, ...(range ? { range } : {}) });
+  };
 }

@@ -418,13 +418,22 @@ async function CareTab({ studentId, classroomId, year, canEdit }: { studentId: s
 
 async function GradesTab({ studentId }: { studentId: string }) {
   const sb = await supabaseServer();
-  const [{ data: g }, { data: a }, { data: k }] = await Promise.all([
-    sb.from("grade_results").select("year, term, grade, total, subjects(code, name, hours_per_year)").eq("student_id", studentId),
+  const [{ data: g }, { data: a }, { data: k }, { data: pa }] = await Promise.all([
+    sb.from("grade_results").select("year, term, grade, total, unit_scores, classroom_id, subject_id, subjects(code, name, hours_per_year)").eq("student_id", studentId),
     sb.from("student_assessments").select("year, term, kind, result").eq("student_id", studentId),
     sb.from("kg_development").select("year, term, levels").eq("student_id", studentId),
+    sb.from("pp5_attendance_terms").select("year, term, school_days, present, sick, leave, absent").eq("student_id", studentId),
   ]);
+  const classIds = [...new Set(((g ?? []) as { classroom_id: number }[]).map((r) => r.classroom_id))];
+  const { data: uh } = classIds.length
+    ? await sb.from("grade_units").select("classroom_id, year, term, subject_id, items").in("classroom_id", classIds)
+    : { data: [] };
+  const unitHead = new Map(((uh ?? []) as { classroom_id: number; year: number; term: number; subject_id: number; items: { label: string; max: number | null }[] }[])
+    .map((u) => [`${u.classroom_id}-${u.year}-${u.term}-${u.subject_id}`, u.items]));
+  const pp5Att = (pa ?? []) as { year: number; term: number; school_days: number; present: number; sick: number; leave: number; absent: number }[];
   const dev = (k ?? []) as { year: number; term: number; levels: Record<string, number | null> }[];
-  const rows = (g ?? []) as unknown as { year: number; term: number; grade: string; total: number | null; subjects: { code: string; name: string; hours_per_year: number | null } }[];
+  const rows = (g ?? []) as unknown as { year: number; term: number; grade: string; total: number | null; unit_scores: (number | null)[] | null;
+    classroom_id: number; subject_id: number; subjects: { code: string; name: string; hours_per_year: number | null } }[];
   const assess = (a ?? []) as { year: number; term: number; kind: AssessmentKind; result: string | null }[];
   if (!rows.length && !assess.length && !dev.length) return <Card className="text-muted">ยังไม่มีผลการเรียน (นำเข้าจาก ปพ.5 ที่เมนูผลการเรียน) หรือท่านไม่มีสิทธิ์ดูผลการเรียนของนักเรียนคนนี้</Card>;
   const order = (t: number) => (t === 0 ? 3 : t);
@@ -449,7 +458,19 @@ async function GradesTab({ studentId }: { studentId: string }) {
                   <thead><tr><th>รหัส</th><th>รายวิชา</th><th className="text-center">ชั่วโมง</th><th className="text-center">คะแนน</th><th className="text-center">เกรด</th></tr></thead>
                   <tbody>{list.map((r) => (
                     <tr key={r.subjects.code}>
-                      <td>{r.subjects.code}</td><td>{r.subjects.name}</td><td className="text-center">{r.subjects.hours_per_year ?? "-"}</td>
+                      <td>{r.subjects.code}</td>
+                      <td>{r.subjects.name}
+                        {r.unit_scores?.some((x) => x !== null) && (
+                          <span className="mt-0.5 flex flex-wrap gap-1">
+                            {r.unit_scores.map((x, i) => {
+                              const h = unitHead.get(`${r.classroom_id}-${r.year}-${r.term}-${r.subject_id}`)?.[i];
+                              const low = x !== null && h?.max ? x / h.max < 0.5 : false;
+                              return x === null ? null : <span key={i} title={h?.label} className={`rounded px-1.5 text-[0.6875rem] ${low ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-700"}`}>{h?.label?.replace("หน่วยที่ ", "ห.") ?? i + 1}: {x}{h?.max ? `/${h.max}` : ""}</span>;
+                            })}
+                          </span>
+                        )}
+                      </td>
+                      <td className="text-center">{r.subjects.hours_per_year ?? "-"}</td>
                       <td className="text-center">{r.total ?? "-"}</td>
                       <td className={`text-center font-bold ${["0", "ร", "มส"].includes(r.grade) ? "text-red-700" : ""}`}>{r.grade}</td>
                     </tr>
@@ -457,6 +478,17 @@ async function GradesTab({ studentId }: { studentId: string }) {
                 </table>
               </div>
             )}
+            {(() => {
+              const at = pp5Att.find((x) => x.year === year && x.term === term);
+              if (!at) return null;
+              const pct = at.school_days ? Math.round((at.present / at.school_days) * 1000) / 10 : null;
+              return (
+                <p className={`mt-2 rounded-xl px-3 py-2 text-sm ${pct !== null && pct < 80 ? "bg-red-50 text-red-900" : "bg-slate-50"}`}>
+                  เวลาเรียนตาม ปพ.5: มา {at.present}/{at.school_days} วัน ({pct ?? "-"}%) · ลาป่วย {at.sick} · ลากิจ {at.leave} · ขาด {at.absent}
+                  {pct !== null && pct < 80 ? " · ต่ำกว่าเกณฑ์ 80% (เสี่ยง มส)" : ""}
+                </p>
+              );
+            })()}
             {d && (
               <dl className="grid gap-2 text-sm sm:grid-cols-2">
                 {KG_DOMAINS.map((x) => {

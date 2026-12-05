@@ -472,3 +472,38 @@ test("manifest และ service worker อยู่ใต้ /sis และไ�
   await wait;
   assert.deepEqual(later.deleted, ["tsr-v2-pages", "tsr-v3-static"]); // รุ่นอื่นของ TSR-SIS ลบได้
 });
+
+test("ปพ.5 ส่วนเพิ่ม: คะแนนรายหน่วย เวลาเรียน น้ำหนัก ครูประจำวิชา", async () => {
+  const { parsePp5Workbook } = await import("../src/lib/pp5-grades.ts");
+  // @ts-expect-error ไฟล์ช่วยทดสอบเป็น JavaScript
+  const { fakePp5Sheets, excelSerial } = await import("./fake-pp5.mjs");
+  const sheets = fakePp5Sheets({ term: 1,
+    subjects: [{ code: "ท11101", name: "ภาษาไทย", hours: 200, area: "ภาษาไทย" }],
+    students: [{ name: "เด็กชายทดสอบ หนึ่ง", citizen_id: "1000000000001", grades: [{ t1: [30, 10, 4] }] },
+      { name: "เด็กหญิงทดสอบ สอง", citizen_id: "1000000000002", grades: [{ t1: [20, 8, 3] }] }] });
+  sheets["รายวิชา"][5][5] = "นางสาวภาษา ไทยดี";
+  const sub = sheets["วิชาที่ 1"];
+  sub[2][12] = 35; sub[2][14] = 15;
+  sub[4][2] = "หน่วยที่ 1"; sub[4][3] = "หน่วยที่ 2"; sub[5][2] = 4; sub[5][3] = 6;
+  sub[6][2] = 4; sub[6][3] = 5; sub[7][2] = 2; // คนที่ 2 ยังไม่มีคะแนนหน่วยที่ 2
+  // เวลาเรียน: เดือน พ.ค. 2569 วันที่ 18–20 (คนที่ 1: มา ป -), (คนที่ 2: ข ล 1), รหัสแปลก "x" ต้องเตือน
+  const att = [Array(40).fill(null), Array(40).fill(null), Array(40).fill(null)];
+  att[1][10] = "เดือน"; att[1][12] = "พฤษภาคม"; att[1][22] = "พ.ศ."; att[1][24] = 2569;
+  att[2][1] = "วันที่"; for (let d = 1; d <= 31; d++) att[2][1 + d] = d;
+  const row = (no: number, v: string[]) => { const r = Array(40).fill(null); r[1] = no; v.forEach((x, i) => { r[1 + 18 + i] = x; }); return r; };
+  att.push(row(1, ["1", "ป", "-"]), row(2, ["ข", "ล", "x"]));
+  sheets["เวลาเรียน"] = att;
+  const w = [[], [], [], [], [], [null, "เลขที่/วันที่", excelSerial("2026-05-16", true), excelSerial("2026-05-16", true)],
+    [null, 1, 18, 116], [null, 2, 175, 105]];
+  sheets["น้ำหนัก-ส่วนสูง"] = w;
+  const f = parsePp5Workbook((n: string) => sheets[n] ?? null);
+  assert.deepEqual(f.units.map((u) => [u.code, u.term, u.mid_ratio, u.final_ratio, u.items.map((i) => `${i.label}/${i.max}`).join(",")]), [["ท11101", 1, 35, 15, "หน่วยที่ 1/4,หน่วยที่ 2/6"]]);
+  assert.deepEqual(f.students[0].results[0].units, [4, 5]);
+  assert.deepEqual(f.students[1].results[0].units, [2, null]);
+  assert.deepEqual(f.teachers, [{ code: "ท11101", name: "นางสาวภาษา ไทยดี" }]);
+  assert.deepEqual(f.attendance[0].days, [["2026-05-18", 0], ["2026-05-19", 2]]);
+  assert.deepEqual(f.attendance[1].days, [["2026-05-18", 4], ["2026-05-19", 3]]);
+  assert.ok(f.warnings.some((x) => x.includes("รหัสที่ไม่รู้จัก 1 ช่อง")));
+  assert.deepEqual(f.measures.map((m) => [m.number, m.date, m.weight, m.height]), [[1, "2026-05-16", 18, 116]]);
+  assert.ok(f.warnings.some((x) => x.includes("ค่าไม่สมเหตุสมผล")));
+});
