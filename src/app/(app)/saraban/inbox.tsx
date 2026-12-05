@@ -31,6 +31,7 @@ export const CATEGORY_STYLE: Record<Category, { chip: string; tab: string }> = {
 const EMPTY_TEXT: Record<InboxFilter, string> = {
   todo: "ไม่มีงานค้างของท่าน",
   active: "ไม่มีหนังสือที่กำลังดำเนินการ",
+  assigned: "ยังไม่มีหนังสือที่มอบหมายแล้ว",
   all: "ยังไม่มีหนังสือ",
   unread: "อ่านหนังสือครบทุกฉบับแล้ว",
   mine: "ยังไม่มีบันทึกข้อความที่ท่านเขียน",
@@ -67,6 +68,7 @@ export function Inbox({ rows, q, filter, offset, error, isOffice, uncategorized,
         <LinkTabs current={filter} tabs={[
           { id: "todo", label: "งานของฉัน", href: hrefFor("todo", q) },
           { id: "active", label: "กำลังดำเนินการ", href: hrefFor("active", q) },
+          { id: "assigned", label: "การมอบหมายงาน", href: hrefFor("assigned", q) },
           { id: "unread", label: "ยังไม่อ่าน", href: hrefFor("unread", q) },
           { id: "mine", label: "บันทึกของฉัน", href: hrefFor("mine", q) },
           { id: "archive", label: "แฟ้มจัดเก็บ", href: hrefFor("archive", q) },
@@ -239,7 +241,7 @@ function BookList({ initial, query, offset, isOffice }: { initial: InboxRow[]; q
     if (!res.ok) return toast(res.error, "error");
     toast(`จัดเก็บเข้าแฟ้มแล้ว ${res.count} เรื่อง`, "success");
     // รายการที่ซ่อนเรื่องที่จัดเก็บแล้ว: เอาออกทันที
-    if (filter === "active" || filter === "uncategorized") {
+    if (filter === "active" || filter === "assigned" || filter === "uncategorized") {
       setRows((r) => r.filter((b) => !ids.includes(b.id)));
       setRemoved((n) => n + ids.length);
     } else {
@@ -287,7 +289,7 @@ function BookList({ initial, query, offset, isOffice }: { initial: InboxRow[]; q
   let lastMonth = "";
   return (
     <>
-      {isOffice && filter === "active" && readyToArchive.length > 0 && (
+      {isOffice && filter === "assigned" && readyToArchive.length > 0 && (
         <div className="mb-3 flex flex-col gap-2 rounded-[var(--radius-card)] border-[1.5px] border-green-300 bg-green-50 p-4 sm:flex-row sm:items-center">
           <p className="flex-1 text-sm text-green-900">
             <b>ผู้รับอ่านครบแล้ว {readyToArchive.length} เรื่อง</b> · ระบบจะจัดเก็บเข้าแฟ้มเองเมื่อครบ 7 วัน หรือเลยกำหนดส่ง
@@ -300,7 +302,8 @@ function BookList({ initial, query, offset, isOffice }: { initial: InboxRow[]; q
       <Card className="p-0 md:p-0">
         <p className="border-b border-line px-4 py-3 text-sm text-muted">
           {q ? <>ผลการค้นหา &ldquo;{q}&rdquo; </> : null}{total.toLocaleString("th-TH")} ฉบับ
-          {filter === "active" && !q && <> ที่ยังดำเนินการอยู่ (เรื่องที่จัดเก็บแล้วอยู่ใน <Link href={hrefFor("archive", "")} className="font-semibold text-navy-700 underline">แฟ้มจัดเก็บ</Link>)</>}
+          {filter === "active" && !q && <> ที่รอเสนอ/รอเกษียน (เรื่องที่มอบหมายแล้วอยู่ใน <Link href={hrefFor("assigned", "")} className="font-semibold text-navy-700 underline">การมอบหมายงาน</Link> · จัดเก็บแล้วอยู่ใน <Link href={hrefFor("archive", "")} className="font-semibold text-navy-700 underline">แฟ้มจัดเก็บ</Link>)</>}
+          {filter === "assigned" && !q && <> ที่ ผอ. เกษียนมอบหมายแล้ว (ระบบจัดเก็บเข้าแฟ้มเองเมื่อผู้รับอ่านครบ)</>}
           {offset > 0 && <> · <Link href={hrefFor(filter, q)} className="font-semibold text-navy-700 underline">กลับไปรายการแรก</Link></>}
         </p>
         <ul className="divide-y divide-slate-100">
