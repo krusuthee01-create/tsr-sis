@@ -64,6 +64,8 @@ fi
 # และแคช build ที่เก่ากว่า 7 วัน (เก็บแคชล่าสุดไว้ให้ build ครั้งหน้าเร็ว) ไม่แตะ container/volume/ข้อมูลใด ๆ
 docker image prune -f >/dev/null 2>&1 || true
 docker builder prune -f --filter until=168h >/dev/null 2>&1 || true
+# อัปเดตถี่ ๆ แคชอายุไม่ถึง 7 วันก็สะสมได้หลาย GB — จำกัดแคชรวมไว้ราว 4 GB (ลบส่วนที่ไม่ได้ใช้นานที่สุดก่อน)
+docker builder prune -f --keep-storage 4GB >/dev/null 2>&1 || docker builder prune -f --reserved-space 4GB >/dev/null 2>&1 || true
 DISK=$(df -h / | awk 'NR==2 {print $4 " ว่าง จาก " $2 " (ใช้ " $5 ")"}')
 MEM=$(free -h | awk '/^Mem:/ {print $7 " ว่าง จาก " $2}')
 ok "พื้นที่ดิสก์: $DISK · หน่วยความจำ: $MEM"
