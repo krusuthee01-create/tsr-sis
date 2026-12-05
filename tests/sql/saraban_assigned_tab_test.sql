@@ -2,6 +2,7 @@
 \set ON_ERROR_STOP 1
 -- ไฟล์ต้องรันซ้ำได้
 \i supabase/migrations/0018_saraban_assigned_tab.sql
+\i supabase/migrations/0022_saraban_list_speed.sql
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000a1', 'director@example.com', '{"full_name":"ผอ. ใจดี"}'),

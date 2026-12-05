@@ -2,6 +2,7 @@
 \set ON_ERROR_STOP 1
 -- ไฟล์ต้องรันซ้ำได้
 \i supabase/migrations/0017_saraban_archive.sql
+\i supabase/migrations/0022_saraban_list_speed.sql
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000a1', 'director@example.com', '{"full_name":"ผอ. ใจดี"}'),
@@ -153,6 +154,7 @@ do $$ begin
   assert (select status from public.saraban_books where id = pg_temp.get('m')) = 'registered';
   assert (select current_holder from public.saraban_books where id = pg_temp.get('m')) = pg_temp.sid('director@example.com');
   assert public.saraban_auto_close_on(pg_temp.get('b')) is null, 'นำกลับแล้วไม่จัดเก็บเอง';
+  assert (select auto_close_on from public.saraban_list(null, 'all', 0) where id = pg_temp.get('b')) is null, 'รายการ: นำกลับแล้วไม่จัดเก็บเอง';
 end $$;
 select pg_temp.as_service();
 do $$ begin
