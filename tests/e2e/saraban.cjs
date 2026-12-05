@@ -170,6 +170,9 @@ async function register(page, file, subject, secret) {
   await d.getByRole("heading", { name: "เกษียนหนังสือ", exact: true }).waitFor();
   await d.getByRole("button", { name: "ทราบ", exact: true }).tap();
   await d.getByRole("button", { name: /วิไล/ }).tap();
+  // ติดตามงาน (ไม่บังคับ): สร้างงานในเมนูติดตามงานพร้อมกำหนดส่ง
+  await d.getByLabel(/3\. ติดตามงาน/).check();
+  await d.getByLabel("กำหนดส่งงานติดตาม").fill(sql("select public.today_th() + 7"));
   await d.getByRole("button", { name: "ลงนาม", exact: true }).tap();
   await d.getByText("วางคำเกษียนและยืนยันลงนาม").waitFor();
   // ตำแหน่งเริ่มต้นวางให้แล้ว (มุมล่างขวา) — ผอ. ไม่ต้องแตะเลือก (ยังเป็น 4 แตะ)
@@ -205,6 +208,7 @@ async function register(page, file, subject, secret) {
   await d.screenshot({ path: SHOT + "02-director-endorsed.png", fullPage: true });
   ok(sql(`select status || '|' || (select first_name from staff where id = current_holder) from saraban_books where id = '${bookId}'`) === "endorsed|วิไล", "เกษียนแล้ว ผู้ถือหนังสือคือหัวหน้ากลุ่มงาน");
   ok(sql(`select file_id is not null from saraban_actions where book_id = '${bookId}' and action = 'endorse'`) === "t", "คำเกษียนลงนามลงไฟล์ฉบับใหม่");
+  ok(sql(`select t.due_date = public.today_th() + 7 and s.first_name = 'วิไล' from tasks t join task_assignees a on a.task_id = t.id join staff s on s.id = a.staff_id where t.source_book_id = '${bookId}'`) === "t", "สร้างงานติดตามจากหนังสือ ให้หัวหน้ากลุ่มงาน พร้อมกำหนดส่ง");
   // แท็บ: เกษียนแล้ว → อยู่ "การมอบหมายงาน" ไม่อยู่ "กำลังดำเนินการ"
   const subj = sql(`select subject from saraban_books where id = '${bookId}'`);
   await d.goto(BASE + "/saraban");

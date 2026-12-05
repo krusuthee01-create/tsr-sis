@@ -7,10 +7,11 @@ import { Archive, ArrowUUpLeft, Check, PenNib, UserCircle, Users, X } from "@pho
 import { Button, Card, SectionTitle } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { todayISO } from "@/lib/thai-date";
+import { formatThaiDate, todayISO } from "@/lib/thai-date";
 import { DEFAULT_PRESETS, hasNoteLine, latestFile, toggleNoteLine, type BookDetail, type Preset, type PresetRole, type StaffOption } from "@/lib/saraban/book";
 import type { SarabanRole } from "@/lib/saraban/types";
 import { endorseBook, forwardBook, proposeBook } from "../../actions";
+import { taskFromBook } from "../../../tasks/actions";
 import { defaultPlacement, EncryptedPdfError, prepareEndorsement, signErrorText, uploadEndorsement, type PreparedEndorsement } from "../../pdf-client";
 import { PlacementPicker, type Placement } from "./placement-picker";
 
@@ -249,6 +250,9 @@ function DirectorPanel({ detail, me, staff, presets }: { detail: BookDetail; me:
   const [picked, setPicked] = useState<string[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [step, setStep] = useState<string | null>(null);
+  // ติดตามงาน (ไม่บังคับ): ใส่กำหนดส่งแล้วระบบสร้างงานในเมนู "ติดตามงาน" ให้ผู้รับ
+  const [track, setTrack] = useState(false);
+  const [trackDue, setTrackDue] = useState(book.due_date ?? "");
   const running = useRef(false);
   const signer = useSigner(detail, me);
 
@@ -261,6 +265,7 @@ function DirectorPanel({ detail, me, staff, presets }: { detail: BookDetail; me:
     : route.kind === "teachers" ? `ส่งต่อบุคลากร ${route.ids.length} คน` : route.kind === "close" ? "จัดเก็บ (ปิดเรื่อง)" : "ส่งคืนงานธุรการ";
   const ready = !!route && note.trim() !== "";
   const isReturn = route?.kind === "return";
+  const willTrack = track && recipients.length > 0;
 
   function openConfirm() {
     setConfirmOpen(true);
@@ -288,6 +293,14 @@ function DirectorPanel({ detail, me, staff, presets }: { detail: BookDetail; me:
       }
       signer.done();
       setConfirmOpen(false);
+      if (willTrack) {
+        setStep("กำลังสร้างงานติดตาม…");
+        const t = await taskFromBook(book.id, trackDue || null, recipients, text);
+        if (!t.ok) toast(`ลงนามแล้ว แต่สร้างงานติดตามไม่สำเร็จ: ${t.error}`, "error");
+        else toast("ลงนามแล้ว · แจ้งผู้รับแล้ว · สร้างงานติดตามแล้ว");
+        router.refresh();
+        return;
+      }
       toast(route.kind === "close" ? "ลงนามแล้ว · จัดเก็บ" : isReturn ? "ส่งคืนงานธุรการแล้ว" : "ลงนามแล้ว · แจ้งผู้รับแล้ว");
       router.refresh();
     } finally {
@@ -330,6 +343,22 @@ function DirectorPanel({ detail, me, staff, presets }: { detail: BookDetail; me:
         {isReturn && <p className="text-sm text-muted">พิมพ์เหตุผลที่ส่งคืนในช่องข้อความ เช่น ขอเอกสารแนบเพิ่ม</p>}
         {heads.length === 0 && <p className="text-sm text-muted">ยังไม่ได้กำหนดหัวหน้ากลุ่มงาน (ตั้งได้ที่ทะเบียนครู)</p>}
       </section>
+      {recipients.length > 0 && (
+        <section className="flex flex-col gap-2 rounded-xl bg-teal-50 p-3">
+          <label className="flex items-center gap-2 font-semibold">
+            <input type="checkbox" className="size-5" checked={track} onChange={(e) => setTrack(e.target.checked)} />
+            3. ติดตามงาน (ไม่บังคับ): สร้างงานให้ผู้รับรายงานความคืบหน้า
+          </label>
+          {track && (
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-semibold">กำหนดส่ง</span>
+              <input type="date" aria-label="กำหนดส่งงานติดตาม" min={todayISO()} value={trackDue} onChange={(e) => setTrackDue(e.target.value)}
+                className="min-h-[2.75rem] rounded-xl border-[1.5px] border-slate-300 bg-white px-3 text-base" />
+              <span className="text-muted">เว้นว่างได้ถ้าไม่มีกำหนด</span>
+            </label>
+          )}
+        </section>
+      )}
       <SignatureHint signature={signer.signature} />
       {/* ปุ่มลงนามลอยเหนือแถบเมนูล่างบนมือถือ: แตะได้โดยไม่ต้องเลื่อนจอ */}
       <div className="sticky bottom-20 z-10 flex flex-col gap-1 md:bottom-4">
@@ -361,6 +390,7 @@ function DirectorPanel({ detail, me, staff, presets }: { detail: BookDetail; me:
                 </dd>
               </div>
             )}
+            {willTrack && <div><dt className="text-sm text-muted">ติดตามงาน</dt><dd className="font-semibold">สร้างงานติดตาม{trackDue ? ` กำหนดส่ง ${formatThaiDate(trackDue)}` : " (ไม่กำหนดส่ง)"}</dd></div>}
             {!isReturn && <div><dt className="text-sm text-muted">ลงนาม</dt><dd>{me.name}{signer.signature ? " (พร้อมลายเซ็น)" : ""}</dd></div>}
           </dl>
           <div className="sticky bottom-0 flex flex-col gap-2 bg-white pt-1">

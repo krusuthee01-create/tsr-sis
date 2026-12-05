@@ -11,6 +11,19 @@ export type TaskInput = { id: string | null; title: string; detail: string; grou
 
 /** ผอ. บันทึกงาน แล้วแจ้งเตือนบนมือถือเฉพาะผู้รับผิดชอบที่เพิ่มใหม่ */
 export async function saveTask(input: TaskInput): Promise<Result> {
+  return storeTask(input, true);
+}
+
+/** ผอ. เกษียนหนังสือแล้วสร้างงานติดตามจากหนังสือนั้น (ผู้รับได้แจ้งเตือนจากสารบรรณแล้ว จึงไม่แจ้งซ้ำ) */
+export async function taskFromBook(bookId: string, due: string | null, staff: string[], note: string): Promise<Result> {
+  const sb = await supabaseServer();
+  const { data: b } = await sb.from("saraban_books").select("receive_no, subject, secret, urgency").eq("id", bookId).maybeSingle();
+  if (!b) return { ok: false, error: "ไม่พบหนังสือ" };
+  const title = (b.secret ? `หนังสือลับ รับที่ ${b.receive_no}` : `${b.subject}`).slice(0, 200);
+  return storeTask({ id: null, title, detail: note, group: null, priority: Number(b.urgency) >= 2 ? "urgent" : "normal", due, staff, sourceBook: bookId }, false);
+}
+
+async function storeTask(input: TaskInput, notify: boolean): Promise<Result> {
   if (!input.title.trim()) return { ok: false, error: "กรุณาใส่ชื่องาน" };
   const sb = await supabaseServer();
   const { data, error } = await sb.rpc("save_task", {
@@ -19,7 +32,7 @@ export async function saveTask(input: TaskInput): Promise<Result> {
   });
   if (error) return { ok: false, error: error.message };
   const res = data as { id: string; new_staff: string[] };
-  if (res.new_staff?.length) {
+  if (notify && res.new_staff?.length) {
     const due = input.due ? ` · ส่ง ${new Date(input.due + "T00:00:00").toLocaleDateString("th-TH", { day: "numeric", month: "short" })}` : "";
     after(() => pushToStaff(res.new_staff, { title: input.priority === "urgent" ? "งานด่วนจาก ผอ." : "งานใหม่จาก ผอ.", body: input.title.trim() + due, url: withBase(`/tasks/${res.id}`) })
       .catch((e) => console.error("task push failed", (e as Error).message)));
