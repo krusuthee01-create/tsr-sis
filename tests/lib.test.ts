@@ -235,6 +235,9 @@ test("ปพ.5: อ่านเกรด คุณลักษณะ กิจ�
       { name: "เด็กหญิงไม่มีเลข", citizen_id: "" },
     ],
   });
+  // โปรแกรมใส่ 0 ไว้ล่วงหน้าในช่องภาค 2 ของคนที่ยังไม่ได้กรอก → ต้องไม่กลายเป็นเกรด 0
+  const second = sheets["วิชาที่ 1"][7]; // นักเรียนคนที่ 2 กรอกแค่ภาค 1
+  [second[57], second[58], second[61], second[72]] = [0, 0, 0, 0];
   const f = parsePp5Workbook((n: string) => sheets[n] ?? null);
   assert.deepEqual([f.grade, f.room, f.year, f.term, f.subjects.length, f.students.length], ["ป.6", 1, 2569, 2, 2, 2]);
   assert.equal(f.warnings.length, 1);

@@ -61,8 +61,9 @@ function subjectSheet(rows: Rows, code: string, byNumber: Map<number, Pp5Student
     for (const term of [1, 2] as const) {
       const [m, f, t, p, g] = TERM_COLS[term];
       const grade = normalizeGrade(r[g]);
-      // ช่องระหว่างภาค/ปลายภาคว่าง = ยังไม่ได้กรอก (โปรแกรมใส่ 0 ในช่องรวมไว้ล่วงหน้า)
-      const entered = num(r[m]) !== null || num(r[f]) !== null || grade === "ร" || grade === "มส";
+      // ยังไม่ได้กรอก = ช่องระหว่างภาค/ปลายภาคว่างหรือเป็น 0 (โปรแกรมใส่ 0 ไว้ล่วงหน้าในบางวิชา
+      // ซึ่งจะกลายเป็นเกรด 0 ปลอม) — นับว่ากรอกเมื่อมีคะแนนมากกว่า 0 หรือได้ ร / มส
+      const entered = (num(r[m]) ?? 0) > 0 || (num(r[f]) ?? 0) > 0 || grade === "ร" || grade === "มส";
       if (!entered || grade === null) continue;
       st.results.push({ code, term, mid: num(r[m]), final: num(r[f]), total: num(r[t]), percent: num(r[p]), grade });
     }
