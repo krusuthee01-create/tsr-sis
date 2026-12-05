@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, MapPin, Trash, WarningCircle } from "@phosphor-icons/react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { compressionPlan, VISIT_OPTIONS, type VisitData } from "@/lib/care";
+import { VISIT_OPTIONS, type VisitData } from "@/lib/care";
+import { compressImage as compress } from "@/lib/image-compress";
 import { Card, SectionTitle } from "@/components/ui";
 import { useToast } from "@/components/toast";
 
@@ -14,28 +15,6 @@ export type Visit = {
 };
 
 const MAX_PHOTOS = 3;
-const TARGET_BYTES = 200 * 1024;
-
-/** ย่อรูปด้วย canvas เป็น JPEG ไม่เกินประมาณ 200 KB (ลดคุณภาพทีละขั้น) */
-async function compress(file: File): Promise<Blob> {
-  const img = await createImageBitmap(file);
-  let { w, h } = compressionPlan(img.width, img.height);
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const canvas = document.createElement("canvas");
-    canvas.width = w; canvas.height = h;
-    canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
-    for (const q of [0.8, 0.65, 0.5, 0.4]) {
-      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
-      if (blob && blob.size <= TARGET_BYTES) return blob;
-    }
-    w = Math.round(w * 0.75); h = Math.round(h * 0.75);
-  }
-  const canvas = document.createElement("canvas");
-  canvas.width = w; canvas.height = h;
-  canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
-  return (await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.4)))!;
-}
-
 function Choice({ label, options, value, onChange }: { label: string; options: readonly string[]; value?: string; onChange: (v: string) => void }) {
   return (
     <fieldset>

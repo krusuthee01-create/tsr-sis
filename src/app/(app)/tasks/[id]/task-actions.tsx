@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { compressImage } from "@/lib/image-compress";
 import { TASK_STATUS, type TaskStatus } from "@/lib/tasks";
 import { cancelTask, commentTask, reportTask } from "../actions";
 
@@ -24,14 +25,18 @@ export function ReportForm({ taskId, staffId, status, progress }: { taskId: stri
   function submit() {
     setMsg(null);
     if (st === "blocked" && !note.trim()) return setMsg({ ok: false, text: "กรุณาระบุปัญหาที่ติดขัด เพื่อให้ ผอ. ช่วยได้" });
-    const bad = files.find((f) => f.size > MAX_FILE || !ACCEPT.includes(f.type));
-    if (bad) return setMsg({ ok: false, text: `ไฟล์ ${bad.name} ต้องเป็นรูปหรือ PDF ไม่เกิน 5 MB` });
+    const bad = files.find((f) => !ACCEPT.includes(f.type) || (f.type === "application/pdf" && f.size > MAX_FILE));
+    if (bad) return setMsg({ ok: false, text: `ไฟล์ ${bad.name} ต้องเป็นรูป หรือ PDF ไม่เกิน 5 MB` });
     start(async () => {
       const paths: string[] = [];
       for (const f of files) {
-        const safe = f.name.replace(/[^\w.\-ก-๙]+/g, "_").slice(-80);
+        // รูปย่อเหลือ ~300 KB ก่อนอัปโหลด (รูปจากมือถือ 3–5 MB) เพื่อให้พื้นที่เก็บไฟล์พอใช้หลายปี
+        const isImg = f.type.startsWith("image/");
+        const body = isImg ? await compressImage(f, 300 * 1024).catch(() => f) : f;
+        const name = isImg ? f.name.replace(/\.[^.]+$/, "") + ".jpg" : f.name;
+        const safe = name.replace(/[^\w.\-ก-๙]+/g, "_").slice(-80);
         const path = `${staffId}/${taskId}/${Date.now()}-${safe}`;
-        const { error } = await supabaseBrowser().storage.from("work-files").upload(path, f, { contentType: f.type });
+        const { error } = await supabaseBrowser().storage.from("work-files").upload(path, body, { contentType: body === f ? f.type : "image/jpeg" });
         if (error) return setMsg({ ok: false, text: "อัปโหลดไฟล์ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่" });
         paths.push(path);
       }
@@ -64,7 +69,7 @@ export function ReportForm({ taskId, staffId, status, progress }: { taskId: stri
       <textarea aria-label="บันทึก" rows={3} className={box} value={note} onChange={(e) => setNote(e.target.value)}
         placeholder={st === "blocked" ? "ติดปัญหาอะไร ต้องการให้ช่วยเรื่องใด (จำเป็น)" : "บันทึกเพิ่มเติม (ถ้ามี)"} />
       <label className="text-sm">
-        <span className="font-semibold">แนบหลักฐาน</span> <span className="text-muted">รูปหรือ PDF ไม่เกิน 5 MB</span>
+        <span className="font-semibold">แนบหลักฐาน</span> <span className="text-muted">รูป (ระบบย่อให้อัตโนมัติ) หรือ PDF ไม่เกิน 5 MB</span>
         <input type="file" multiple accept={ACCEPT.join(",")} className="mt-1 block w-full text-sm" onChange={(e) => setFiles([...(e.target.files ?? [])])} />
       </label>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`font-medium ${msg.ok ? "text-green-700" : "text-red-700"}`}>{msg.text}</p>}
