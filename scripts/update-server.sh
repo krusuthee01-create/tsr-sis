@@ -25,25 +25,38 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   git status --short --untracked-files=no
   fail "มีไฟล์ถูกแก้ไขบนเซิร์ฟเวอร์ (ด้านบน) — ยกเลิกเพื่อไม่ให้ทับ แจ้งผู้ดูแลระบบก่อน"
 fi
+# จำรุ่นที่ build สำเร็จล่าสุดไว้ใน .git (ไม่อยู่ใน repo) — build ล้มเหลวรอบก่อน รอบนี้จะ build ให้ใหม่
+MARK="$APP_DIR/.git/tsr-last-built"
 OLD=$(git rev-parse HEAD)
+BUILT=$(cat "$MARK" 2>/dev/null || true)
+git cat-file -e "${BUILT:-none}^{commit}" 2>/dev/null || BUILT=""
 git pull --ff-only
 NEW=$(git rev-parse HEAD)
-if [ "$OLD" = "$NEW" ]; then
-  ok "โค้ดเป็นรุ่นล่าสุดอยู่แล้ว ($(git log -1 --format='%h %s'))"
+FROM="${BUILT:-$OLD}"
+if [ "$BUILT" = "$NEW" ]; then
+  ok "ระบบเป็นรุ่นล่าสุดอยู่แล้ว ($(git log -1 --format='%h %s'))"
   if [ "${1:-}" != "--force" ]; then
     echo "ไม่ต้อง build ใหม่ (ถ้าต้องการ build ซ้ำ: bash $0 --force)"
     exit 0
   fi
+elif [ "$FROM" != "$NEW" ]; then
+  ok "มีของใหม่:"
+  git log --format='   • %s' "$FROM..$NEW"
 else
-  ok "อัปเดตแล้ว:"
-  git log --format='   • %s' "$OLD..$NEW"
+  ok "โค้ดล่าสุดแล้ว แต่ยังไม่เคย build สำเร็จ — build ให้ตอนนี้ ($(git log -1 --format='%h %s'))"
 fi
 
-MIGRATIONS=$(git diff --name-only --diff-filter=AM "$OLD" "$NEW" -- supabase/migrations/ || true)
+MIGRATIONS=$(git diff --name-only --diff-filter=AM "$FROM" "$NEW" -- supabase/migrations/ || true)
 
 say "2/3 build บริการ $SERVICE ใหม่ (ประมาณ 3–10 นาที)"
 cd "$INFRA_DIR"
-docker compose -p "$PROJECT" --env-file "$ENV_FILE" up -d --build "$SERVICE"
+# ล้มเหลวครั้งแรก (มักเป็นเน็ตสะดุดตอนโหลดฟอนต์/แพ็กเกจ) ลองใหม่อีกครั้งอัตโนมัติ
+if ! docker compose -p "$PROJECT" --env-file "$ENV_FILE" up -d --build "$SERVICE"; then
+  echo "⚠ build ไม่ผ่าน — ลองใหม่อีกครั้งใน 15 วินาที (ระบบเดิมยังใช้งานได้)"
+  sleep 15
+  docker compose -p "$PROJECT" --env-file "$ENV_FILE" up -d --build "$SERVICE" \
+    || fail "build ไม่ผ่าน 2 ครั้ง — ระบบเดิมยังทำงานอยู่ ส่งภาพบรรทัด error แรกด้านบนให้ผู้ดูแล"
+fi
 
 say "3/3 ตรวจว่าระบบขึ้น"
 for i in $(seq 1 30); do
@@ -52,6 +65,7 @@ for i in $(seq 1 30); do
   sleep 2
 done
 [ "$state" = "running" ] || { docker compose -p "$PROJECT" --env-file "$ENV_FILE" logs --tail 40 "$SERVICE"; fail "บริการ $SERVICE ไม่ทำงาน (log ด้านบน)"; }
+echo "$NEW" > "$MARK"
 sleep 3
 if docker compose -p "$PROJECT" --env-file "$ENV_FILE" logs --since 20s "$SERVICE" 2>&1 | grep -qiE 'error|exception'; then
   echo "⚠ พบคำว่า error ใน log ล่าสุด:"
