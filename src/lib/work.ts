@@ -91,11 +91,11 @@ export function nameKey(raw: string | null | undefined): string {
 }
 
 /** สรุปการส่งงานของครูหนึ่งคน (หน้าติดตามรายเดือน) */
-export function trackStatus(plans: number, records: number): { label: string; tone: "green" | "blue" | "purple" | "red" } {
-  if (plans > 0 && records > 0) return { label: "ส่งครบแล้ว", tone: "green" };
-  if (plans > 0) return { label: "ส่งเฉพาะแผนฯ", tone: "blue" };
-  if (records > 0) return { label: "ส่งเฉพาะบันทึกฯ", tone: "purple" };
-  return { label: "ยังไม่ส่ง", tone: "red" };
+export function trackStatus(plans: number, records: number, media = 0): { label: string; tone: "green" | "amber" | "red" } {
+  const missing = [plans ? "" : "แผนฯ", records ? "" : "บันทึกฯ", media ? "" : "สื่อฯ"].filter(Boolean);
+  if (!missing.length) return { label: "ส่งครบแล้ว", tone: "green" };
+  if (missing.length === 3) return { label: "ยังไม่ส่ง", tone: "red" };
+  return { label: `ขาด${missing.join(" ")}`, tone: "amber" };
 }
 
 /** แปลงแถวจากชีตระบบเดิม (LessonPlans/PostRecords) เป็นข้อมูลนำเข้า — คืน null เมื่อแถวไม่สมบูรณ์ */

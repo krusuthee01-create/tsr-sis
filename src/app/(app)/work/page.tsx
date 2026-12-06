@@ -238,16 +238,19 @@ async function Track({ sb, sp, terms, selected }: { sb: SB; sp: SP; terms: TermO
     const mine = inMonth.filter((s) => s.staff_id === t.id);
     const plans = mine.filter((s) => s.kind === "lesson_plan").length;
     const records = mine.filter((s) => s.kind === "post_teaching").length;
+    const media = mine.filter((s) => s.kind === "teaching_media").length;
     const last = mine.map((s) => s.submitted_at ?? "").sort().pop() || null;
-    return { t, plans, records, last, st: trackStatus(plans, records) };
-  }).filter((r) => !sp.f || (sp.f === "missing" ? r.plans === 0 || r.records === 0 : sp.f === "none" ? r.plans + r.records === 0 : r.plans > 0 && r.records > 0))
-    .sort((a, b) => a.plans + a.records - (b.plans + b.records) || fullName(a.t).localeCompare(fullName(b.t), "th"));
+    return { t, plans, records, media, total: plans + records + media, st: trackStatus(plans, records, media), last };
+  }).filter((r) => !sp.f || (sp.f === "none" ? r.total === 0 : sp.f === "missing" ? r.st.tone !== "green" : r.st.tone === "green"))
+    .sort((a, b) => a.total - b.total || fullName(a.t).localeCompare(fullName(b.t), "th"));
   const scope = m ? `เดือน${THAI_MONTHS[Number(m.slice(5)) - 1]} ${Number(m.slice(0, 4)) + 543}` : selected.label;
-  const exportRows: (string | number | null)[][] = [["ชื่อ-สกุล", "ตำแหน่ง/วิทยฐานะ", "กลุ่มสาระ", "แผนฯ ที่ส่ง", "บันทึกฯ ที่ส่ง", "ส่งล่าสุด", "สถานะ"],
-    ...rows.map((r) => [fullName(r.t), [r.t.position, r.t.academic_rank].filter(Boolean).join(" "), r.t.learning_area, r.plans, r.records, bkkDate(r.last), r.st.label])];
+  const exportRows: (string | number | null)[][] = [["ชื่อ-สกุล", "ตำแหน่ง/วิทยฐานะ", "กลุ่มสาระ", "แผนฯ ที่ส่ง", "บันทึกฯ ที่ส่ง", "สื่อฯ ที่ส่ง", "ส่งล่าสุด", "สถานะ"],
+    ...rows.map((r) => [fullName(r.t), [r.t.position, r.t.academic_rank].filter(Boolean).join(" "), r.t.learning_area, r.plans, r.records, r.media, bkkDate(r.last), r.st.label])];
   const total = teachers.length;
-  const withPlan = teachers.filter((t) => inMonth.some((s) => s.staff_id === t.id && s.kind === "lesson_plan")).length;
-  const withRec = teachers.filter((t) => inMonth.some((s) => s.staff_id === t.id && s.kind === "post_teaching")).length;
+  const sent = (k: WorkKind) => teachers.filter((t) => inMonth.some((s) => s.staff_id === t.id && s.kind === k)).length;
+  const withPlan = sent("lesson_plan"), withRec = sent("post_teaching"), withMedia = sent("teaching_media");
+  const sub = (n: number) => `${total ? Math.round((n / total) * 100) : 0}% · ยังไม่ส่ง ${total - n} คน`;
+  const nothing = teachers.filter((t) => !inMonth.some((s) => s.staff_id === t.id)).length;
   return (
     <>
       <Card>
@@ -256,24 +259,25 @@ async function Track({ sb, sp, terms, selected }: { sb: SB; sp: SP; terms: TermO
           <select name="p" defaultValue={selected.key} className="field-input" aria-label="ภาคเรียน">{terms.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select>
           <select name="m" defaultValue={m} className="field-input" aria-label="ประจำเดือน"><option value="">รวมทั้งภาคเรียน</option>{months.map((x) => <option key={x} value={x}>{THAI_MONTHS[Number(x.slice(5)) - 1]} {Number(x.slice(0, 4)) + 543}</option>)}</select>
           <select name="f" defaultValue={sp.f ?? ""} className="field-input" aria-label="สถานะการส่ง">
-            <option value="">ครูทุกคน</option><option value="missing">ยังส่งไม่ครบ</option><option value="none">ยังไม่ส่งเลย</option><option value="both">ส่งครบแล้ว</option>
+            <option value="">ครูทุกคน</option><option value="missing">ยังส่งไม่ครบ 3 อย่าง</option><option value="none">ยังไม่ส่งเลย</option><option value="both">ส่งครบแล้ว</option>
           </select>
           <select name="a" defaultValue={sp.a ?? ""} className="field-input" aria-label="กลุ่มสาระ"><option value="">ทุกกลุ่มสาระ</option>{LEARNING_AREAS.map((a) => <option key={a}>{a}</option>)}</select>
           <button className="min-h-11 rounded-xl bg-navy-700 px-4 font-bold text-white">แสดง</button>
         </form>
       </Card>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
         <Stat label="ครูที่ต้องส่ง" value={total} sub="ไม่รวมผู้อำนวยการ" tone="gray" />
-        <Stat label="ส่งแผนฯ แล้ว" value={withPlan} sub={total ? `${Math.round((withPlan / total) * 100)}%` : undefined} tone="green" />
-        <Stat label="ยังไม่ส่งแผนฯ" value={total - withPlan} tone="red" />
-        <Stat label="ส่งบันทึกฯ แล้ว" value={withRec} sub={`ยังไม่ส่ง ${total - withRec} คน`} tone="blue" />
+        <Stat label="ส่งแผนฯ แล้ว" value={withPlan} sub={sub(withPlan)} tone="blue" />
+        <Stat label="ส่งบันทึกฯ แล้ว" value={withRec} sub={sub(withRec)} tone="green" />
+        <Stat label="ส่งสื่อฯ แล้ว" value={withMedia} sub={sub(withMedia)} tone="orange" />
+        <Stat label="ยังไม่ส่งเลย" value={nothing} sub="ไม่ได้ส่งงานใดเลย" tone="red" />
       </div>
-      <SectionTitle action={<ExportButton filename={`ติดตามการส่งงาน-${m || selected.key}`} sheet="ติดตามการส่งงาน" rows={exportRows} widths={[28, 28, 26, 10, 10, 12, 16]} />}>
+      <SectionTitle action={<ExportButton filename={`ติดตามการส่งงาน-${m || selected.key}`} sheet="ติดตามการส่งงาน" rows={exportRows} widths={[28, 28, 26, 10, 10, 10, 12, 20]} />}>
         การส่งงาน{scope}
       </SectionTitle>
       <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
         <table className="data-table">
-          <thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>ตำแหน่ง/วิทยฐานะ</th><th>กลุ่มสาระ</th><th className="text-right">แผนฯ</th><th className="text-right">บันทึกฯ</th><th>ส่งล่าสุด</th><th>สถานะ</th></tr></thead>
+          <thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>ตำแหน่ง/วิทยฐานะ</th><th>กลุ่มสาระ</th><th className="text-right">แผนฯ</th><th className="text-right">บันทึกฯ</th><th className="text-right">สื่อฯ</th><th>ส่งล่าสุด</th><th>สถานะ</th></tr></thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.t.id}>
@@ -283,8 +287,9 @@ async function Track({ sb, sp, terms, selected }: { sb: SB; sp: SP; terms: TermO
                 <td>{r.t.learning_area ?? "-"}</td>
                 <td className="text-right font-bold text-blue-800">{r.plans}</td>
                 <td className="text-right font-bold text-violet-800">{r.records}</td>
+                <td className="text-right font-bold text-orange-800">{r.media}</td>
                 <td className="whitespace-nowrap">{formatThaiDate(bkkDate(r.last))}</td>
-                <td><Badge tone={r.st.tone === "blue" ? "blue" : r.st.tone === "purple" ? "purple" : r.st.tone}>{r.st.label}</Badge></td>
+                <td className="whitespace-nowrap"><Badge tone={r.st.tone}>{r.st.label}</Badge></td>
               </tr>
             ))}
           </tbody>

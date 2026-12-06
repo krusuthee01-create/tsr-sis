@@ -74,6 +74,11 @@ async function login(browser, user, mobile) {
   await d.getByText("ขออนุมัติใช้สื่อการจัดการเรียนรู้ เรื่อง เกมจับคู่เศษส่วน ป.5").waitFor();
   ok(await d.getByText("อนุมัติให้ใช้และเผยแพร่ได้").count() === 1, "บันทึกข้อความขออนุมัติใช้สื่อ");
   await d.screenshot({ path: SHOT + "3-print.png", fullPage: true });
+  await d.goto(BASE + "/work?t=track");
+  await d.getByText("ส่งสื่อฯ แล้ว").waitFor();
+  const trackRow = await d.locator("tr", { hasText: "ครูดี ตั้งใจ" }).innerText();
+  ok(!/ขาด[^\n]*สื่อฯ|ยังไม่ส่ง/.test(trackRow), "ติดตามการส่ง: นับสื่อที่ครูส่งแล้ว");
+  await d.screenshot({ path: SHOT + "3b-track.png", fullPage: true });
 
   console.log("● ครูส่งสื่อแบบไฟล์ (ไม่มีลิงก์)");
   await t.goto(BASE + "/work/new?kind=teaching_media");

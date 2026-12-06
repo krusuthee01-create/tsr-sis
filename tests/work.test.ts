@@ -47,7 +47,10 @@ test("ภาคเรียนปัจจุบันและสถานะ�
   assert.deepEqual(currentTermOf(terms, "2026-12-05", 2569), { year: 2569, term: 2 });
   assert.deepEqual(currentTermOf(terms, "2026-10-20", 2569), { year: 2569, term: 1 });
   assert.deepEqual(currentTermOf([], "2026-10-20", 2569), { year: 2569, term: 1 });
-  assert.equal(trackStatus(2, 0).label, "ส่งเฉพาะแผนฯ");
+  assert.equal(trackStatus(2, 0).label, "ขาดบันทึกฯ สื่อฯ");
+  assert.equal(trackStatus(2, 1, 0).label, "ขาดสื่อฯ");
+  assert.equal(trackStatus(1, 1, 1).label, "ส่งครบแล้ว");
+  assert.equal(trackStatus(0, 3, 1).tone, "amber");
   assert.equal(trackStatus(0, 0).tone, "red");
 });
 
