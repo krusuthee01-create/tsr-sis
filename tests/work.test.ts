@@ -1,7 +1,7 @@
 // ฟังก์ชันของระบบส่งงานครู (ข้อมูลสมมติ)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gradeLabelOf, normalizeArea, nameKey, legacyDate, legacyToImport, currentTermOf, trackStatus } from "../src/lib/work.ts";
+import { gradeLabelOf, normalizeArea, nameKey, legacyDate, legacyToImport, currentTermOf, trackStatus, workFolderSteps } from "../src/lib/work.ts";
 
 test("ระดับชั้นจากรหัสวิชา/ชื่อหน่วย", () => {
   assert.equal(gradeLabelOf("แผนที่ 1 เศษส่วน", null, "ค16101"), "ป.6");
@@ -49,4 +49,13 @@ test("ภาคเรียนปัจจุบันและสถานะ�
   assert.deepEqual(currentTermOf([], "2026-10-20", 2569), { year: 2569, term: 1 });
   assert.equal(trackStatus(2, 0).label, "ส่งเฉพาะแผนฯ");
   assert.equal(trackStatus(0, 0).tone, "red");
+});
+
+test("โฟลเดอร์ Drive ของงาน: ภาคเรียน → ประเภท → ครู", () => {
+  const id = "11111111-2222-3333-4444-555555555555";
+  const s = workFolderSteps(2569, 2, "post_teaching", id, "ครูสมมติ ทดสอบ/ระบบ");
+  assert.deepEqual(s.map((x) => x.name), ["SIS - ส่งแผนและบันทึกหลังสอน", "ปีการศึกษา 2569 ภาคเรียนที่ 2", "บันทึกหลังสอน", "ครูสมมติ ทดสอบ ระบบ"]);
+  assert.equal(s[3].path, `work/2569-2/post_teaching/${id}`);
+  assert.throws(() => workFolderSteps(2569, 4, "lesson_plan", id, "x"));
+  assert.throws(() => workFolderSteps(2569, 1, "lesson_plan", "../x", "x"));
 });

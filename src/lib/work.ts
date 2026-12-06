@@ -148,3 +148,22 @@ export function legacyToImport(kind: WorkKind, row: LegacyRow, staffId: string):
     submitted_at: submitted, file_url: /^https:\/\/(drive|docs)\.google\.com\//.test(url) ? url : null, file_name: str(row.FileName) || null,
   };
 }
+
+/** ชื่อโฟลเดอร์หลักของงานครูใน Google Drive */
+export const WORK_DRIVE_ROOT_NAME = "SIS - ส่งแผนและบันทึกหลังสอน";
+
+/**
+ * ลำดับโฟลเดอร์ใน Drive: โฟลเดอร์หลัก → ปีการศึกษา/ภาคเรียน → ประเภทงาน → ชื่อครู
+ * path อ้างด้วยรหัส (ไม่ใช่ชื่อ) — ครูเปลี่ยนชื่อก็ยังใช้โฟลเดอร์เดิม
+ */
+export function workFolderSteps(year: number, term: number, kind: WorkKind, staffId: string, teacherName: string): { path: string; name: string }[] {
+  if (!Number.isInteger(year) || year < 2400 || year > 2700 || ![1, 2, 3].includes(term)) throw new Error("ปีการศึกษา/ภาคเรียนไม่ถูกต้อง");
+  if (!isWorkKind(kind) || !/^[0-9a-f-]{36}$/i.test(staffId)) throw new Error("ข้อมูลโฟลเดอร์ไม่ถูกต้อง");
+  const name = teacherName.replace(/[\\/]/g, " ").trim() || "ไม่ระบุชื่อ";
+  return [
+    { path: "work", name: WORK_DRIVE_ROOT_NAME },
+    { path: `work/${year}-${term}`, name: `ปีการศึกษา ${year} ภาคเรียนที่ ${term}` },
+    { path: `work/${year}-${term}/${kind}`, name: WORK_KINDS[kind].label },
+    { path: `work/${year}-${term}/${kind}/${staffId.toLowerCase()}`, name: name.slice(0, 120) },
+  ];
+}

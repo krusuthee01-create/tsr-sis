@@ -6,8 +6,9 @@ import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { withBase } from "@/lib/base-path";
 import { pushToStaff } from "@/lib/saraban/push";
 import { DriveSetupError, driveFolderId, getFileMeta, trashFile } from "@/lib/saraban/drive";
+import { knownFolderId } from "@/lib/saraban/drive-folders";
 import { MAX_UPLOAD_BYTES } from "@/lib/saraban/types";
-import { WORK_KINDS, isWorkKind, type ImportItem } from "@/lib/work";
+import { WORK_KINDS, isWorkKind, workFolderSteps, type ImportItem } from "@/lib/work";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export type WorkInput = { kind: string; year: number; term: number; learning_area: string; subject_code: string; title: string; grade_label: string; note: string };
@@ -31,22 +32,29 @@ export async function finalizeWorkUpload(submissionId: string, driveFileId: stri
   const [{ data: staffId }, { data: allowed }, { data: before }] = await Promise.all([
     sb.rpc("my_staff_id"),
     sb.rpc("work_can_upload", { p_id: submissionId }),
-    sb.from("work_submissions").select("status, kind, title").eq("id", submissionId).maybeSingle(),
+    sb.from("work_submissions").select("status, kind, title, year, term").eq("id", submissionId).maybeSingle(),
   ]);
   if (typeof staffId !== "string") return { ok: false, error: "กรุณาเข้าสู่ระบบ" };
   if (allowed !== true || !before) return { ok: false, error: "ไม่มีสิทธิ์อัปโหลดไฟล์ของงานนี้" };
 
   let meta;
-  let folderId: string;
+  const folders: string[] = [];
   try {
-    folderId = await driveFolderId();
+    const rootId = await driveFolderId();
+    folders.push(rootId);
+    // โฟลเดอร์ของงานนี้ (สร้างไว้ตอนเปิดการอัปโหลด) — ชื่อครูในขั้นสุดท้ายไม่มีผลกับ path
+    if (isWorkKind(before.kind)) {
+      const steps = workFolderSteps(before.year as number, before.term as number, before.kind, staffId, "-");
+      const own = await knownFolderId(rootId, steps[steps.length - 1].path);
+      if (own) folders.push(own);
+    }
     meta = await getFileMeta(driveFileId);
   } catch (e) {
     if (e instanceof DriveSetupError) return { ok: false, error: e.message };
     return { ok: false, error: "ไม่พบไฟล์ที่อัปโหลด กรุณาอัปโหลดใหม่" };
   }
   const p = meta.appProperties;
-  if (!meta.parents.includes(folderId) || p.submissionId !== submissionId || p.kind !== "work" || p.uploader !== staffId) {
+  if (!meta.parents.some((p) => folders.includes(p)) || p.submissionId !== submissionId || p.kind !== "work" || p.uploader !== staffId) {
     return { ok: false, error: "ไฟล์ไม่ตรงกับงานนี้ กรุณาอัปโหลดใหม่" };
   }
   if (meta.size <= 0 || meta.size > MAX_UPLOAD_BYTES) return { ok: false, error: "ขนาดไฟล์ไม่ถูกต้อง (ต้องไม่เกิน 30 MB)" };

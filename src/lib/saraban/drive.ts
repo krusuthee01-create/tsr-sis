@@ -232,15 +232,18 @@ export async function createUploadSession(opts: {
   mime: string;
   origin: string;
   appProperties: Record<string, string>;
+  /** โฟลเดอร์ปลายทาง (ค่าเริ่มต้น = โฟลเดอร์หลักที่เชื่อมต่อ) */
+  parentId?: string;
 }): Promise<string> {
   const dir = fakeDir();
   if (dir) {
     const id = randomUUID();
-    const meta: DriveFileMeta = { id, name: opts.name, size: 0, parents: [await driveFolderId()], appProperties: { ...opts.appProperties } };
+    const meta: DriveFileMeta = { id, name: opts.name, size: 0, parents: [opts.parentId ?? (await driveFolderId())], appProperties: { ...opts.appProperties } };
     await writeFile(join(dir, `${id}.json`), JSON.stringify(meta));
     return `${opts.origin}/sis/saraban/api/fake-drive/${id}`;
   }
-  const folderId = await driveFolderId();
+  const folderId = opts.parentId ?? (await driveFolderId());
+  assertFileId(folderId);
   const res = await fetch(`${UPLOAD_API}?uploadType=resumable&supportsAllDrives=true`, {
     method: "POST",
     headers: {

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
-import { createUploadSession, DriveSetupError } from "@/lib/saraban/drive";
+import { createUploadSession, DriveSetupError, getDriveSetup } from "@/lib/saraban/drive";
+import { folderResolver } from "@/lib/saraban/drive-folders";
 import { MAX_UPLOAD_BYTES } from "@/lib/saraban/types";
 import { attachmentMime } from "@/lib/saraban/attachments";
-import { WORK_KINDS, isWorkKind } from "@/lib/work";
+import { WORK_KINDS, isWorkKind, workFolderSteps } from "@/lib/work";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -30,15 +31,20 @@ export async function POST(req: Request) {
     sb.rpc("my_profile"),
   ]);
   const profile = me as { id?: string; prefix?: string | null; first_name?: string; last_name?: string } | null;
-  if (allowed !== true || !sub || !profile?.id) return NextResponse.json({ error: "ไม่มีสิทธิ์อัปโหลดไฟล์ของงานนี้" }, { status: 403 });
+  if (allowed !== true || !sub || !profile?.id || !isWorkKind(sub.kind)) return NextResponse.json({ error: "ไม่มีสิทธิ์อัปโหลดไฟล์ของงานนี้" }, { status: 403 });
 
-  const kindLabel = isWorkKind(sub.kind) ? WORK_KINDS[sub.kind].short : "งาน";
+  const kindLabel = WORK_KINDS[sub.kind].short;
   const who = `${profile.prefix ?? ""}${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim();
   const driveName = `${kindLabel} ${sub.term}-${sub.year} ${who} - ${name}`.slice(0, 250);
   const origin = req.headers.get("origin") || new URL(req.url).origin;
   try {
+    // เก็บในโฟลเดอร์ของงาน: SIS - ส่งแผนฯ/ปีการศึกษา ภาคเรียน/ประเภท/ชื่อครู (โฟลเดอร์หลักอยู่ใน "ไดรฟ์ของฉัน")
+    const setup = await getDriveSetup();
+    const parentId = await folderResolver(setup.folderId, { firstParent: setup.mode === "oauth" ? "root" : setup.folderId })(
+      workFolderSteps(sub.year, sub.term, sub.kind, profile.id, who),
+    );
     const uploadUrl = await createUploadSession({
-      name: driveName, size, mime, origin,
+      name: driveName, size, mime, origin, parentId,
       appProperties: { submissionId: id, kind: "work", uploader: profile.id },
     });
     return NextResponse.json({ uploadUrl });

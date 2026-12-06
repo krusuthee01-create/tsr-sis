@@ -2,7 +2,8 @@
 // เข้าแฟ้ม: โฟลเดอร์หลัก/แฟ้มจัดเก็บ/ปี/กลุ่มงาน พร้อมนำหน้าชื่อไฟล์ด้วยเลขรับ · ออกจากแฟ้ม (นำกลับ/ลบ): กลับโฟลเดอร์หลัก
 // ย้าย ไม่คัดลอก — id ไฟล์เดิม ระบบเปิดไฟล์ได้ตามเดิม · ไม่สำเร็จ ลองใหม่คืนถัดไป (สูงสุด 5 ครั้ง)
 import { supabaseAdmin } from "../supabase/server";
-import { archivedFileName, archiveFolderSteps, createFolder, DriveSetupError, folderUsable, getDriveSetup, moveFile } from "./drive.ts";
+import { archivedFileName, archiveFolderSteps, DriveSetupError, getDriveSetup, moveFile } from "./drive.ts";
+import { folderResolver } from "./drive-folders.ts";
 
 type QueueRow = {
   book_id: string;
@@ -14,40 +15,6 @@ type QueueRow = {
 };
 
 export type SyncResult = { moved: number; failed: number; error?: string };
-
-/** หาโฟลเดอร์ (สร้างถ้ายังไม่มี) — จำโฟลเดอร์ที่ตรวจแล้วในรอบนี้ไว้ */
-function folderResolver(rootId: string) {
-  const sb = supabaseAdmin();
-  const verified = new Map<string, string>();
-
-  async function step(path: string, name: string, parentId: string): Promise<string> {
-    const hit = verified.get(path);
-    if (hit) return hit;
-    const { data } = await sb.from("saraban_drive_folders").select("folder_id").eq("root_id", rootId).eq("path", path).maybeSingle();
-    let id = (data as { folder_id: string } | null)?.folder_id ?? null;
-    if (id && !(await folderUsable(id))) {
-      await sb.from("saraban_drive_folders").delete().eq("root_id", rootId).eq("path", path);
-      id = null;
-    }
-    if (!id) {
-      id = await createFolder(name, parentId);
-      const { error } = await sb.from("saraban_drive_folders").insert({ root_id: rootId, path, folder_id: id });
-      if (error) {
-        // อีกงานสร้างไว้พร้อมกัน: ใช้ของที่บันทึกก่อน
-        const { data: again } = await sb.from("saraban_drive_folders").select("folder_id").eq("root_id", rootId).eq("path", path).maybeSingle();
-        id = (again as { folder_id: string } | null)?.folder_id ?? id;
-      }
-    }
-    verified.set(path, id);
-    return id;
-  }
-
-  return async (year: number, category: string): Promise<string> => {
-    let parent = rootId;
-    for (const s of archiveFolderSteps(year, category)) parent = await step(s.path, s.name, parent);
-    return parent;
-  };
-}
 
 /** ย้ายไฟล์ตามคิว (หนังสือที่สถานะแฟ้มจัดเก็บยังไม่ตรงกับ Drive) */
 export async function syncDriveArchive(limit = 50): Promise<SyncResult> {
@@ -63,7 +30,8 @@ export async function syncDriveArchive(limit = 50): Promise<SyncResult> {
     console.error("saraban_drive_sync_queue", error);
     return { moved: 0, failed: 0, error: "อ่านคิวย้ายไฟล์ไม่สำเร็จ" };
   }
-  const folderFor = folderResolver(rootId);
+  const resolve = folderResolver(rootId);
+  const folderFor = (year: number, category: string) => resolve(archiveFolderSteps(year, category));
   let moved = 0;
   let failed = 0;
   for (const b of (data ?? []) as QueueRow[]) {
