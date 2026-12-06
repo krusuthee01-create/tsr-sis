@@ -7,6 +7,7 @@ import { addDays, formatThaiDate, formatThaiDateTime, formatTime, monthRange, TH
 import { attendancePercent, buildPp5Grid, buildSummaryGrid, type SummaryRow } from "@/lib/reports";
 import { ReportFilters } from "./report-filters";
 import { withBase } from "@/lib/base-path";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export const metadata = { title: "รายงาน" };
 
@@ -119,10 +120,10 @@ async function Daily({ sp }: { sp: SP }) {
   return (
     <div className="flex flex-col gap-3">
       <Card className="no-print flex flex-wrap items-end gap-3">
-        <form className="flex items-end gap-2" action={withBase("/reports")}>
+        <form className="flex flex-wrap items-end gap-2" action={withBase("/reports")}>
           <input type="hidden" name="tab" value="daily" />
-          <label className="flex flex-col gap-1 text-sm font-semibold">วันที่ ({formatThaiDate(date, "weekday")})
-            <input type="date" name="d" defaultValue={date} className="field-input" />
+          <label className="flex w-60 max-w-full flex-col gap-1 text-sm font-semibold">วันที่
+            <ThaiDateInput name="d" defaultValue={date} />
           </label>
           <button type="submit" className="min-h-[2.875rem] rounded-xl bg-navy-700 px-4 font-semibold text-white">ดู</button>
         </form>
@@ -165,8 +166,8 @@ async function Usage({ sp }: { sp: SP }) {
       <Card className="no-print">
         <form className="flex flex-wrap items-end gap-2" action={withBase("/reports")}>
           <input type="hidden" name="tab" value="usage" />
-          <label className="flex flex-col gap-1 text-sm font-semibold">ตั้งแต่<input type="date" name="from" defaultValue={from} className="field-input" /></label>
-          <label className="flex flex-col gap-1 text-sm font-semibold">ถึง<input type="date" name="to" defaultValue={to} className="field-input" /></label>
+          <label className="flex w-60 max-w-full flex-col gap-1 text-sm font-semibold">ตั้งแต่<ThaiDateInput name="from" defaultValue={from} /></label>
+          <label className="flex w-60 max-w-full flex-col gap-1 text-sm font-semibold">ถึง<ThaiDateInput name="to" defaultValue={to} /></label>
           <button type="submit" className="min-h-[2.875rem] rounded-xl bg-navy-700 px-4 font-semibold text-white">ดู</button>
         </form>
       </Card>

@@ -8,6 +8,7 @@ import { INTERVENTION_DOMAINS, INTERVENTION_STATUS } from "@/lib/care";
 import { todayISO } from "@/lib/thai-date";
 import { Button, Field } from "@/components/ui";
 import { useToast } from "@/components/toast";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 /** บันทึกการช่วยเหลือ/ส่งต่อ (ครูที่ปรึกษา งานแนะแนว ผู้ดูแลระบบ) */
 export function InterventionForm({ studentId, classroomId, year, defaultDomain }: { studentId: string; classroomId: number; year: number; defaultDomain?: string }) {
@@ -32,7 +33,7 @@ export function InterventionForm({ studentId, classroomId, year, defaultDomain }
   if (!open) return <Button onClick={() => setOpen(true)}><Plus size={20} weight="bold" />บันทึกการช่วยเหลือ</Button>;
   return (
     <div className="grid gap-3 rounded-2xl border border-pink-200 bg-pink-50/50 p-3 sm:grid-cols-2">
-      <Field label="วันที่" htmlFor="iv-date"><input id="iv-date" type="date" className="field-input" value={f.action_date} onChange={(e) => setF({ ...f, action_date: e.target.value })} /></Field>
+      <Field label="วันที่" htmlFor="iv-date"><ThaiDateInput id="iv-date" value={f.action_date} onChange={(d) => setF({ ...f, action_date: d })} quick /></Field>
       <Field label="ด้าน" htmlFor="iv-domain">
         <select id="iv-domain" className="field-input" value={f.domain} onChange={(e) => setF({ ...f, domain: e.target.value })}>
           {Object.entries(INTERVENTION_DOMAINS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

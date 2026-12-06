@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field } from "@/components/ui";
 import { saveTask, type TaskInput } from "./actions";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export type StaffOpt = { id: string; name: string };
 export type GroupOpt = { id: number; name: string; head: string | null };
@@ -53,7 +54,7 @@ export function TaskForm({ initial, staff, groups }: { initial: TaskInput; staff
           </select>
         </Field>
         <Field label="กำหนดส่ง" htmlFor="t-due" hint="เว้นว่างได้ถ้าไม่มีกำหนด">
-          <input id="t-due" type="date" className={input} value={f.due ?? ""} onChange={(e) => setF({ ...f, due: e.target.value || null })} />
+          <ThaiDateInput id="t-due" value={f.due ?? ""} onChange={(d) => setF({ ...f, due: d || null })} clearable placeholder="ไม่กำหนด" />
         </Field>
         <Field label="ความเร่งด่วน" htmlFor="t-pri">
           <select id="t-pri" className={input} value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}>

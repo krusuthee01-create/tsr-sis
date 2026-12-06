@@ -8,6 +8,7 @@ import { Button, Card, Field } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { THAI_MONTHS, formatThaiDate, addDays, weekdayOf, monthRange } from "@/lib/thai-date";
 import { EVENT_KIND } from "@/lib/tasks";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export type CalEvent = {
   id: string; title: string; detail: string | null; kind: string; starts_on: string; ends_on: string;
@@ -174,8 +175,8 @@ function EventDialog({ ev, groups, staff, myId, onClose }: { ev: Partial<CalEven
               {groups.map((g) => <option key={g.id} value={g.id}>ฝ่าย{g.name}</option>)}
             </select>
           </Field>
-          <Field label="วันเริ่ม" htmlFor="e-from" required><input id="e-from" type="date" className={input} value={f.starts_on ?? ""} onChange={(e) => set({ starts_on: e.target.value, ends_on: !f.ends_on || f.ends_on < e.target.value ? e.target.value : f.ends_on })} /></Field>
-          <Field label="วันสิ้นสุด" htmlFor="e-to" required><input id="e-to" type="date" className={input} value={f.ends_on ?? ""} onChange={(e) => set({ ends_on: e.target.value })} /></Field>
+          <Field label="วันเริ่ม" htmlFor="e-from" required><ThaiDateInput id="e-from" value={f.starts_on ?? ""} onChange={(d) => set({ starts_on: d, ends_on: !f.ends_on || f.ends_on < d ? d : f.ends_on })} /></Field>
+          <Field label="วันสิ้นสุด" htmlFor="e-to" required><ThaiDateInput id="e-to" value={f.ends_on ?? ""} min={f.starts_on ?? undefined} onChange={(d) => set({ ends_on: d })} /></Field>
           <Field label="เวลาเริ่ม" htmlFor="e-st"><input id="e-st" type="time" className={input} value={f.start_time?.slice(0, 5) ?? ""} onChange={(e) => set({ start_time: e.target.value })} /></Field>
           <Field label="เวลาสิ้นสุด" htmlFor="e-et"><input id="e-et" type="time" className={input} value={f.end_time?.slice(0, 5) ?? ""} onChange={(e) => set({ end_time: e.target.value })} /></Field>
         </div>

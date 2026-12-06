@@ -10,6 +10,7 @@ import { addDays, formatThaiDate, formatTime, isWeekend, todayISO } from "@/lib/
 import { Spinner, Stat } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { withBase } from "@/lib/base-path";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export type ClassOption = { id: number; grade: string; room: number };
 type Student = { student_id: string; number: number | null; prefix: string | null; first_name: string; last_name: string; nickname: string | null };
@@ -152,10 +153,10 @@ export function AttendanceSheet({ options, initialClass, initialKind, initialDat
           </label>
         )}
         <div className="flex flex-1 flex-col gap-1 text-sm font-semibold">
-          <label htmlFor="att-date">วันที่ <span className="font-normal text-muted">({formatThaiDate(date, "weekday")})</span></label>
+          <label htmlFor="att-date">วันที่</label>
           <div className="flex gap-2">
             <button type="button" aria-label="วันก่อนหน้า" onClick={() => setDate(addDays(date, -1))} className="flex size-[2.875rem] shrink-0 items-center justify-center rounded-xl border-[1.5px] border-slate-300 bg-white"><CaretLeft size={20} /></button>
-            <input id="att-date" type="date" className="field-input" value={date} min={minDate} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
+            <div className="min-w-0 flex-1 font-normal"><ThaiDateInput id="att-date" value={date} min={minDate} max={today} onChange={setDate} /></div>
             <button type="button" aria-label="วันถัดไป" disabled={date >= today} onClick={() => setDate(addDays(date, 1))} className="flex size-[2.875rem] shrink-0 items-center justify-center rounded-xl border-[1.5px] border-slate-300 bg-white disabled:opacity-40"><CaretRight size={20} /></button>
           </div>
         </div>

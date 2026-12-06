@@ -11,6 +11,7 @@ import { formatThaiDate } from "@/lib/thai-date";
 import { GRADE_CODES } from "@/lib/domain";
 import { readSheet } from "@/lib/excel";
 import { parsePp5Subjects, type Pp5Subject } from "@/lib/pp5";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 function useSave() {
   const router = useRouter();
@@ -105,10 +106,10 @@ export function TermsEditor({ year, terms }: { year: number; terms: { id: number
       {d.map((t, i) => (
         <div key={t.term} className="grid grid-cols-2 gap-2">
           <Field label={`ภาค ${t.term} เปิด (${formatThaiDate(t.start_date)})`} htmlFor={`t${t.term}s`}>
-            <input id={`t${t.term}s`} type="date" className="field-input" value={t.start_date} onChange={(e) => setD((x) => x.map((y, j) => (j === i ? { ...y, start_date: e.target.value } : y)))} />
+            <ThaiDateInput id={`t${t.term}s`} value={t.start_date} onChange={(d) => setD((x) => x.map((y, j) => (j === i ? { ...y, start_date: d } : y)))} />
           </Field>
           <Field label={`ภาค ${t.term} ปิด (${formatThaiDate(t.end_date)})`} htmlFor={`t${t.term}e`}>
-            <input id={`t${t.term}e`} type="date" className="field-input" value={t.end_date} onChange={(e) => setD((x) => x.map((y, j) => (j === i ? { ...y, end_date: e.target.value } : y)))} />
+            <ThaiDateInput id={`t${t.term}e`} value={t.end_date} min={t.start_date || undefined} onChange={(d) => setD((x) => x.map((y, j) => (j === i ? { ...y, end_date: d } : y)))} />
           </Field>
         </div>
       ))}
@@ -126,7 +127,7 @@ export function HolidaysEditor({ holidays }: { holidays: { date: string; name: s
   return (
     <div className="flex flex-col gap-3">
       <div className="grid gap-2 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
-        <Field label="วันที่" htmlFor="h-date"><input id="h-date" type="date" className="field-input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="วันที่" htmlFor="h-date"><ThaiDateInput id="h-date" value={date} onChange={setDate} /></Field>
         <Field label="ชื่อวันหยุด" htmlFor="h-name"><input id="h-name" className="field-input" placeholder="เช่น วันปิยมหาราช" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Button disabled={!date || !name.trim()} onClick={async () => { if (await save(supabaseBrowser().from("holidays").insert({ date, name: name.trim() }), "เพิ่มวันหยุดแล้ว", "วันนี้เป็นวันหยุดอยู่แล้ว")) { setDate(""); setName(""); } }}>
           <Plus size={20} weight="bold" /> เพิ่ม

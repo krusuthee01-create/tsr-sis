@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, EmptyState } from "@/components/ui";
 import { addDays, formatThaiDateTime, todayISO } from "@/lib/thai-date";
 import { withBase } from "@/lib/base-path";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export const metadata = { title: "ประวัติการแก้ไข" };
 
@@ -53,8 +54,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
               {Object.entries(TABLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold">ตั้งแต่<input type="date" name="from" defaultValue={from} className="field-input" /></label>
-          <label className="flex flex-col gap-1 text-sm font-semibold">ถึง<input type="date" name="to" defaultValue={to} className="field-input" /></label>
+          <label className="flex flex-col gap-1 text-sm font-semibold">ตั้งแต่<ThaiDateInput name="from" defaultValue={from} /></label>
+          <label className="flex flex-col gap-1 text-sm font-semibold">ถึง<ThaiDateInput name="to" defaultValue={to} /></label>
           <button type="submit" className="min-h-[2.875rem] rounded-xl bg-navy-700 px-4 font-semibold text-white">กรอง</button>
         </form>
       </Card>

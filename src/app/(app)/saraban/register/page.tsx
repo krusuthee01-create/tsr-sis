@@ -6,6 +6,7 @@ import { Button, Card, EmptyState } from "@/components/ui";
 import { addDays, formatThaiDate, todayISO } from "@/lib/thai-date";
 import { isIsoDate } from "@/lib/saraban/register";
 import { REGISTRY_HEAD, registryAction, registryRemark, type RegistryBook } from "@/lib/saraban/book";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export const metadata = { title: "ทะเบียนหนังสือรับ" };
 
@@ -77,10 +78,10 @@ export default async function RegistryPage({ searchParams }: { searchParams: Pro
       <Card className="no-print mb-3 flex flex-col gap-3">
         <form method="get" className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-sm font-semibold">ตั้งแต่วันที่
-            <input type="date" name="from" defaultValue={from} max={today} className="field-input" />
+            <ThaiDateInput name="from" defaultValue={from} max={today} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">ถึงวันที่
-            <input type="date" name="to" defaultValue={to} max={today} className="field-input" />
+            <ThaiDateInput name="to" defaultValue={to} max={today} />
           </label>
           <Button type="submit" variant="secondary">แสดง</Button>
           <span className="flex-1" />

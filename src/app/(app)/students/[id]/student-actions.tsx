@@ -8,6 +8,7 @@ import { Button, Field } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { classroomName, gradeSort, STUDENT_STATUSES } from "@/lib/domain";
 import { todayISO } from "@/lib/thai-date";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export function ExtraForm({ studentId, nickname, note, canEdit }: { studentId: string; nickname: string | null; note: string | null; canEdit: boolean }) {
   const router = useRouter();
@@ -94,7 +95,7 @@ export function AdminActions({ studentId, status, classrooms, currentClassroom }
             </select>
           </Field>
           <Field label="วันที่มีผล" htmlFor="st-date">
-            <input id="st-date" type="date" className="field-input" value={date} onChange={(e) => setDate(e.target.value)} />
+            <ThaiDateInput id="st-date" value={date} onChange={setDate} />
           </Field>
           <Field label="เหตุผล" htmlFor="st-reason" required error={error} hint="บันทึกไว้ในประวัติ ใช้ตรวจสอบย้อนหลังได้">
             <textarea id="st-reason" className="field-input" value={reason} onChange={(e) => { setReason(e.target.value); setError(null); }} aria-invalid={!!error} />

@@ -8,6 +8,7 @@ import { VISIT_OPTIONS, type VisitData } from "@/lib/care";
 import { compressImage as compress } from "@/lib/image-compress";
 import { Card, SectionTitle } from "@/components/ui";
 import { useToast } from "@/components/toast";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export type Visit = {
   id: string | null; visit_date: string; data: VisitData; household_size: number | null; monthly_income: number | null;
@@ -131,7 +132,7 @@ export function VisitForm({ studentId, classroomId, year, visitorId, initial, ba
       <Card className="flex flex-col gap-4">
         <SectionTitle>1. การเยี่ยมบ้าน</SectionTitle>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Text label="วันที่เยี่ยมบ้าน" type="date" value={v.visit_date} onChange={(x) => setV({ ...v, visit_date: x })} />
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">วันที่เยี่ยมบ้าน<ThaiDateInput value={v.visit_date} onChange={(x) => setV({ ...v, visit_date: x })} quick /></label>
           <div className="flex flex-col gap-1.5 text-sm font-semibold">ตำแหน่งบ้าน (GPS)
             <button type="button" onClick={locate} disabled={locating} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border-[1.5px] border-pink-600 bg-white font-bold text-pink-700">
               <MapPin size={22} weight="duotone" />{locating ? "กำลังหาตำแหน่ง…" : v.latitude ? "ระบุตำแหน่งใหม่" : "ระบุตำแหน่งปัจจุบัน"}

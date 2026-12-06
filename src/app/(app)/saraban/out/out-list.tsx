@@ -15,6 +15,7 @@ import { Sheet } from "../book/[id]/endorse-panel";
 import { readPdf } from "../pdf-client";
 import { uploadOutPdf } from "../upload";
 import { cancelOut, issueOut } from "./actions";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export type OutItem = OutRow & { requester: string; fileId: string | null; cells: string[] };
 
@@ -220,7 +221,7 @@ function IssueSheet({ open, onClose, series }: { open: boolean; onClose: () => v
             </fieldset>
           )}
           <Field label="ลงวันที่" htmlFor="out-date">
-            <input id="out-date" type="date" className="field-input" value={f.docDate} onChange={(e) => set("docDate", e.target.value)} />
+            <ThaiDateInput id="out-date" value={f.docDate} onChange={(d) => set("docDate", d)} />
           </Field>
           {series === "out" && (
             <Field label="ถึง (เรียน)" htmlFor="out-to">

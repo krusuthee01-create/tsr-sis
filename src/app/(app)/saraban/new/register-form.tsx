@@ -17,6 +17,7 @@ import { Sheet } from "../book/[id]/endorse-panel";
 import { ATTACH_ACCEPT, checkAttachments } from "@/lib/saraban/attachments";
 import { uploadAttachments } from "../upload";
 import { PlacementPicker } from "../book/[id]/placement-picker";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 type Errors = Partial<Record<keyof RegisterInput | "file", string>>;
 
@@ -306,7 +307,7 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
             )}
           </div>
           <Field label="ลงวันที่" htmlFor="docDate" error={errors.docDate}>
-            <input id="docDate" type="date" className="field-input" value={f.docDate} aria-invalid={invalid("docDate")} onChange={(e) => set("docDate", e.target.value)} />
+            <ThaiDateInput id="docDate" value={f.docDate} invalid={!!invalid("docDate")} onChange={(d) => set("docDate", d)} />
           </Field>
         </div>
         <Field label="จาก (หน่วยงานที่ส่ง)" htmlFor="fromOrg" required error={errors.fromOrg} hint="พิมพ์บางส่วนแล้วเลือกจากหน่วยงานที่เคยส่ง">
@@ -342,7 +343,7 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="กำหนดเสร็จ" htmlFor="dueDate" error={errors.dueDate} hint="ถ้ามี ระบบจะเตือนผู้รับเมื่อใกล้ครบกำหนด">
-            <input id="dueDate" type="date" className="field-input" value={f.dueDate} aria-invalid={invalid("dueDate")} onChange={(e) => set("dueDate", e.target.value)} />
+            <ThaiDateInput id="dueDate" value={f.dueDate} invalid={!!invalid("dueDate")} onChange={(d) => set("dueDate", d)} clearable placeholder="ไม่กำหนด" />
           </Field>
           <label className="flex min-h-12 cursor-pointer items-center gap-3 self-start rounded-xl border-[1.5px] border-line px-3 py-2 sm:mt-7">
             <input type="checkbox" className="size-5" checked={f.secret} onChange={(e) => set("secret", e.target.checked)} />

@@ -7,6 +7,7 @@ import { ATTENDANCE_STATUSES, fullName, nextAttendanceStatus } from "@/lib/domai
 import { addDays, formatThaiDate, isWeekend } from "@/lib/thai-date";
 import { Spinner, Stat, Field } from "@/components/ui";
 import { useToast } from "@/components/toast";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export type SubjectOption = { classroom_id: number; subject_id: number; grade: string; room: number; subject: string };
 type Period = { no: number; start_time: string; end_time: string };
@@ -93,8 +94,8 @@ export function SubjectSheet({ options, periods, today, editWindow, labels }: {
             {options.map((o) => { const k = `${o.classroom_id}:${o.subject_id}`; return <option key={k} value={k}>{labels[k]}</option>; })}
           </select>
         </Field>
-        <Field label={`วันที่ (${formatThaiDate(date)})`} htmlFor="sj-date">
-          <input id="sj-date" type="date" className="field-input" value={date} min={addDays(today, -editWindow)} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        <Field label="วันที่" htmlFor="sj-date">
+          <ThaiDateInput id="sj-date" value={date} min={addDays(today, -editWindow)} max={today} onChange={setDate} />
         </Field>
         <Field label="คาบ" htmlFor="sj-period">
           <select id="sj-period" className="field-input" value={period} onChange={(e) => setPeriod(Number(e.target.value))}>

@@ -8,6 +8,7 @@ import { Button, Card, Field, SectionTitle } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { formatThaiDate } from "@/lib/thai-date";
 import { monthlyRounds } from "@/lib/nutrition";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 /** รอบการชั่งน้ำหนัก: สร้างรายเดือนอัตโนมัติตามภาคเรียน หรือเพิ่มเอง (เช่น ภาคละ 2 ครั้ง) */
 export function RoundsManager({ year, rounds }: { year: number; rounds: { id: number; name: string; start_date: string; end_date: string }[] }) {
@@ -71,8 +72,8 @@ export function RoundsManager({ year, rounds }: { year: number; rounds: { id: nu
         <SectionTitle>เพิ่มรอบเอง</SectionTitle>
         <div className="flex flex-col gap-3">
           <Field label="ชื่อรอบ" htmlFor="rd-name" hint="เช่น ภาค 1 ครั้งที่ 1 (ถ้าโรงเรียนชั่งภาคละ 2 ครั้ง)"><input id="rd-name" className="field-input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-          <Field label="วันเริ่ม" htmlFor="rd-start"><input id="rd-start" type="date" className="field-input" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-          <Field label="วันสิ้นสุด" htmlFor="rd-end"><input id="rd-end" type="date" className="field-input" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+          <Field label="วันเริ่ม" htmlFor="rd-start"><ThaiDateInput id="rd-start" value={start} onChange={setStart} /></Field>
+          <Field label="วันสิ้นสุด" htmlFor="rd-end"><ThaiDateInput id="rd-end" value={end} min={start || undefined} onChange={setEnd} /></Field>
           <Button onClick={add} className="self-start"><Plus size={20} weight="bold" /> เพิ่มรอบ</Button>
         </div>
       </Card>

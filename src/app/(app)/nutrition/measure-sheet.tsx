@@ -6,10 +6,10 @@ import { CheckCircle, CloudSlash, Warning } from "@phosphor-icons/react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { cacheGet, cachePut, enqueue, flushQueue, pendingItems } from "@/lib/offline-queue";
 import { fullName } from "@/lib/domain";
-import { formatThaiDate } from "@/lib/thai-date";
 import { ageInMonths, classify, HFA, measureWarnings, parseMeasure, refMaps, TONE_STYLE, WFA, WFH, type AgeRef, type HeightRef } from "@/lib/nutrition";
 import { Spinner } from "@/components/ui";
 import { useToast } from "@/components/toast";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 type Row = {
   student_id: string; number: number | null; prefix: string | null; first_name: string; last_name: string;
@@ -118,8 +118,8 @@ export function MeasureSheet({ classroomId, classroomLabel, round, today, alertK
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3 rounded-[1.25rem] bg-white p-3 shadow-sm">
-        <label className="flex flex-col gap-1 text-sm font-semibold">วันที่ชั่ง/วัด <span className="font-normal text-muted">({formatThaiDate(date)})</span>
-          <input type="date" className="field-input" value={date} min={round.start_date} max={today < round.end_date ? today : round.end_date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        <label className="flex flex-col gap-1 text-sm font-semibold">วันที่ชั่ง/วัด
+          <ThaiDateInput value={date} min={round.start_date} max={today < round.end_date ? today : round.end_date} onChange={setDate} />
         </label>
         <div className="flex-1 text-sm text-muted">
           <p>รอบ <b className="text-ink">{round.name}</b> · กรอกแล้ว <b className="text-ink">{done}/{rows.length}</b> คน</p>

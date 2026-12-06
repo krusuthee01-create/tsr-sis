@@ -14,6 +14,7 @@ import { endorseBook, forwardBook, proposeBook } from "../../actions";
 import { taskFromBook } from "../../../tasks/actions";
 import { defaultPlacement, EncryptedPdfError, prepareEndorsement, signErrorText, uploadEndorsement, type PreparedEndorsement } from "../../pdf-client";
 import { PlacementPicker, type Placement } from "./placement-picker";
+import { ThaiDateInput } from "@/components/thai-date-input";
 
 export type Me = { id: string; role: SarabanRole; workGroup: string | null; name: string };
 
@@ -352,8 +353,7 @@ function DirectorPanel({ detail, me, staff, presets }: { detail: BookDetail; me:
           {track && (
             <label className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-semibold">กำหนดส่ง</span>
-              <input type="date" aria-label="กำหนดส่งงานติดตาม" min={todayISO()} value={trackDue} onChange={(e) => setTrackDue(e.target.value)}
-                className="min-h-[2.75rem] rounded-xl border-[1.5px] border-slate-300 bg-white px-3 text-base" />
+              <span className="w-60 max-w-full"><ThaiDateInput ariaLabel="กำหนดส่งงานติดตาม" min={todayISO()} value={trackDue} onChange={setTrackDue} clearable placeholder="ไม่กำหนด" /></span>
               <span className="text-muted">เว้นว่างได้ถ้าไม่มีกำหนด</span>
             </label>
           )}
