@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LockKey } from "@phosphor-icons/react";
 import { REQUEST_PURPOSES, REQUESTER_ROLES } from "@/lib/work";
@@ -15,6 +15,13 @@ export function RequestForm({ researchId, title }: { researchId: string; title: 
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<RequestInput>) => setF((x) => ({ ...x, ...p }));
   const input = "field-input w-full";
+  // ปุ่ม "ขอดาวน์โหลดไฟล์" ด้านข้าง (#request) เปิดแบบฟอร์มให้เลย
+  useEffect(() => {
+    const go = () => { if (location.hash === "#request") setOpen(true); };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,7 +34,7 @@ export function RequestForm({ researchId, title }: { researchId: string; title: 
 
   if (!open) {
     return (
-      <section className="flex flex-col items-start gap-3 rounded-[1.5rem] bg-white p-5 shadow-[0_2px_12px_rgba(15,118,110,0.08)] md:flex-row md:items-center md:p-6">
+      <section id="request" className="flex scroll-mt-20 flex-col items-start gap-3 rounded-[1.5rem] bg-white p-5 shadow-[0_2px_12px_rgba(15,118,110,0.08)] md:flex-row md:items-center md:p-6">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-[#0F766E]"><LockKey size={28} weight="duotone" /></span>
         <div className="flex-1">
           <h2 className="font-semibold">ต้องการไฟล์ฉบับเต็ม?</h2>
@@ -39,7 +46,7 @@ export function RequestForm({ researchId, title }: { researchId: string; title: 
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4 rounded-[1.5rem] bg-white p-5 shadow-[0_2px_12px_rgba(15,118,110,0.08)] md:p-6" aria-labelledby="req-title">
+    <form id="request" onSubmit={submit} className="flex scroll-mt-20 flex-col gap-4 rounded-[1.5rem] bg-white p-5 shadow-[0_2px_12px_rgba(15,118,110,0.08)] md:p-6" aria-labelledby="req-title">
       <div>
         <h2 id="req-title" className="text-lg font-semibold">แบบขอดาวน์โหลดไฟล์งานวิจัย</h2>
         <p className="text-sm text-muted">เรื่อง {title}</p>

@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Atom, BookOpenText, Books, Calculator, DownloadSimple, Eye, Fire, Globe, Heartbeat, LockKey, MagnifyingGlass, Palette, Smiley, Translate, Wrench,
+  ArrowRight, Atom, BookOpenText, Books, Calculator, DownloadSimple, Eye, Fire, Globe, Heartbeat, LockKey, MagnifyingGlass, NotePencil, Palette, SealCheck, Smiley, Translate, Wrench,
   type Icon,
 } from "@phosphor-icons/react";
 import { formatThaiDate } from "@/lib/thai-date";
+import { areaColor } from "@/lib/research/area";
 import { PublicFooter, PublicHeader } from "./public-shell";
 
 export type ResearchItem = {
@@ -14,18 +15,12 @@ export type ResearchItem = {
   tags: string | null; author: string; views: number; downloads: number; published: string; year: number; term: number;
 };
 
-const AREA_STYLE: Record<string, { icon: Icon; color: string }> = {
-  "ภาษาไทย": { icon: BookOpenText, color: "#0F766E" },
-  "คณิตศาสตร์": { icon: Calculator, color: "#C2410C" },
-  "วิทยาศาสตร์และเทคโนโลยี": { icon: Atom, color: "#1D4ED8" },
-  "สังคมศึกษา ศาสนา และวัฒนธรรม": { icon: Globe, color: "#6D28D9" },
-  "สุขศึกษาและพลศึกษา": { icon: Heartbeat, color: "#BE123C" },
-  "ศิลปะ": { icon: Palette, color: "#A21CAF" },
-  "การงานอาชีพ": { icon: Wrench, color: "#4D7C0F" },
-  "ภาษาต่างประเทศ": { icon: Translate, color: "#0369A1" },
-  "ปฐมวัย": { icon: Smiley, color: "#DB2777" },
+const AREA_ICON: Record<string, Icon> = {
+  "ภาษาไทย": BookOpenText, "คณิตศาสตร์": Calculator, "วิทยาศาสตร์และเทคโนโลยี": Atom, "สังคมศึกษา ศาสนา และวัฒนธรรม": Globe,
+  "สุขศึกษาและพลศึกษา": Heartbeat, "ศิลปะ": Palette, "การงานอาชีพ": Wrench, "ภาษาต่างประเทศ": Translate, "ปฐมวัย": Smiley,
 };
-const styleOf = (a: string | null) => AREA_STYLE[a ?? ""] ?? { icon: Books, color: "#334155" };
+const styleOf = (a: string | null) => ({ icon: AREA_ICON[a ?? ""] ?? Books, color: areaColor(a) });
+const NEW_DAYS = 14;
 const SORTS = { new: "ล่าสุด", popular: "ยอดชมมากสุด", download: "ขอไฟล์มากสุด", name: "ชื่อ ก–ฮ" } as const;
 const PAGE = 10;
 
@@ -36,7 +31,8 @@ export function ResearchView({ items, signedIn, failed }: { items: ResearchItem[
   const [sort, setSort] = useState<keyof typeof SORTS>("new");
   const [page, setPage] = useState(1);
   const [missing, setMissing] = useState(false);
-  useEffect(() => setMissing(new URLSearchParams(location.search).has("missing")), []);
+  const [now, setNow] = useState(0); // เวลาเครื่องผู้ใช้ — ตั้งหลังโหลดเพื่อไม่ให้ HTML จากเซิร์ฟเวอร์ต่างกับเบราว์เซอร์
+  useEffect(() => { setMissing(new URLSearchParams(location.search).has("missing")); setNow(Date.now()); }, []);
 
   const areas = useMemo(() => {
     const m = new Map<string, number>();
@@ -58,7 +54,7 @@ export function ResearchView({ items, signedIn, failed }: { items: ResearchItem[
   const cur = Math.min(page, pages);
   const shown = list.slice((cur - 1) * PAGE, cur * PAGE);
   const popular = useMemo(() => [...items].sort((a, b) => b.views - a.views).slice(0, 5), [items]);
-  const count = (t: string) => items.filter((r) => r.research_type === t).length;
+  const authors = useMemo(() => new Set(items.map((r) => r.author)).size, [items]);
 
   return (
     <div className="min-h-dvh bg-[#F3F8F7]">
@@ -71,12 +67,24 @@ export function ResearchView({ items, signedIn, failed }: { items: ResearchItem[
           <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold"><LockKey size={16} weight="fill" /> ไฟล์ฉบับเต็มต้องขออนุญาตก่อนดาวน์โหลด</p>
           <h1 className="text-2xl font-bold leading-tight md:text-[2rem]">คลังวิจัยในชั้นเรียน</h1>
           <p className="mt-2 max-w-xl text-white/90">งานวิจัยที่ครูใช้พัฒนาผู้เรียน<span className="hidden sm:inline"> ผ่านการพิจารณาจากผู้อำนวยการแล้ว</span> อ่านบทคัดย่อได้ทันที ต้องการไฟล์ฉบับเต็มกรอกแบบขอดาวน์โหลด</p>
-          <dl className="mt-5 grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-4">
-            <Num label="งานวิจัยทั้งหมด" value={items.length} />
-            {types.slice(0, 2).map((t) => <Num key={t} label={t} value={count(t)} />)}
-            <Num label="ยอดขอไฟล์รวม" value={items.reduce((a, r) => a + r.downloads, 0)} />
+          <dl className="mt-5 grid max-w-xl grid-cols-3 gap-2">
+            <Num label="งานวิจัย" value={items.length} />
+            <Num label="ครูผู้วิจัย" value={authors} />
+            <Num label="ขอไฟล์แล้ว" value={items.reduce((a, r) => a + r.downloads, 0)} />
           </dl>
         </section>
+
+        <ol aria-label="ขั้นตอนขอไฟล์ฉบับเต็ม" className="grid grid-cols-3 gap-1 rounded-[1.25rem] bg-white p-3 shadow-[0_2px_12px_rgba(15,118,110,0.07)] sm:gap-3">
+          {STEPS.map(([I, t, d], i) => (
+            <li key={t} className="flex flex-col items-center gap-1.5 rounded-xl px-1 py-1 text-center sm:flex-row sm:gap-3 sm:px-2 sm:py-1.5 sm:text-left">
+              <span aria-hidden className="relative flex size-11 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-[#0F766E]">
+                <I size={24} weight="duotone" />
+                <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-[#0F766E] text-[0.6875rem] font-bold text-white">{i + 1}</span>
+              </span>
+              <span className="min-w-0"><span className="block text-sm font-semibold leading-snug sm:text-base">{t}</span><span className="hidden text-sm text-muted sm:block">{d}</span></span>
+            </li>
+          ))}
+        </ol>
 
         {missing && <p role="status" className="rounded-xl bg-amber-50 p-3 font-medium text-amber-900">ไม่พบงานวิจัยที่ต้องการ (อาจถูกนำออกจากคลังแล้ว) เลือกงานอื่นจากรายการด้านล่างได้</p>}
         {failed && <p role="alert" className="rounded-xl bg-red-50 p-3 font-medium text-red-800">โหลดคลังวิจัยไม่สำเร็จ กรุณารีเฟรชหน้านี้อีกครั้ง</p>}
@@ -88,7 +96,7 @@ export function ResearchView({ items, signedIn, failed }: { items: ResearchItem[
           </div>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className={`grid gap-4 ${popular.length > 1 ? "lg:grid-cols-[minmax(0,1fr)_18rem]" : ""}`}>
           <section className="flex min-w-0 flex-col gap-3">
             <div className="grid grid-cols-2 gap-2 rounded-[1.25rem] bg-white p-3 shadow-[0_2px_12px_rgba(15,118,110,0.07)] md:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
               <label className="relative col-span-2 md:col-span-1">
@@ -113,7 +121,7 @@ export function ResearchView({ items, signedIn, failed }: { items: ResearchItem[
                 <p className="text-muted">{items.length ? "ลองคำค้นอื่น หรือล้างตัวกรอง" : "เมื่อครูส่งงานวิจัยและผู้อำนวยการอนุมัติแล้ว งานวิจัยจะแสดงที่นี่"}</p>
               </div>
             ) : (
-              <ul className="flex flex-col gap-3">{shown.map((r) => <Row key={r.id} r={r} />)}</ul>
+              <ul className="flex flex-col gap-3">{shown.map((r) => <Row key={r.id} r={r} fresh={now > 0 && now - new Date(r.published).getTime() < NEW_DAYS * 86400000} />)}</ul>
             )}
             {pages > 1 && (
               <nav aria-label="เลือกหน้า" className="flex flex-wrap items-center justify-center gap-1.5">
@@ -127,9 +135,9 @@ export function ResearchView({ items, signedIn, failed }: { items: ResearchItem[
             )}
           </section>
 
-          <aside className="flex flex-col gap-4">
-            {popular.length > 0 && (
-              <section className="rounded-[1.25rem] bg-white p-4 shadow-[0_2px_12px_rgba(15,118,110,0.07)]">
+          {popular.length > 1 && (
+            <aside className="hidden lg:block">
+              <section className="sticky top-20 rounded-[1.25rem] bg-white p-4 shadow-[0_2px_12px_rgba(15,118,110,0.07)]">
                 <h2 className="mb-2 flex items-center gap-1.5 font-semibold"><Fire size={20} weight="fill" className="text-orange-600" /> งานวิจัยยอดนิยม</h2>
                 <ol className="flex flex-col">
                   {popular.map((r, i) => (
@@ -145,16 +153,8 @@ export function ResearchView({ items, signedIn, failed }: { items: ResearchItem[
                   ))}
                 </ol>
               </section>
-            )}
-            <section className="rounded-[1.25rem] bg-teal-50 p-4 text-sm text-teal-950">
-              <h2 className="mb-1 font-semibold">ขอไฟล์ฉบับเต็มอย่างไร</h2>
-              <ol className="list-decimal pl-5 leading-relaxed">
-                <li>เปิดงานวิจัยที่ต้องการ แล้วกด &quot;ขอดาวน์โหลดไฟล์&quot;</li>
-                <li>กรอกชื่อ หน่วยงาน ช่องทางติดต่อ และวัตถุประสงค์</li>
-                <li>บันทึกลิงก์ติดตามคำขอไว้ เมื่อผู้อำนวยการอนุมัติแล้ว ดาวน์โหลดได้ภายใน 7 วัน</li>
-              </ol>
-            </section>
-          </aside>
+            </aside>
+          )}
         </div>
       </main>
       <PublicFooter />
@@ -162,34 +162,42 @@ export function ResearchView({ items, signedIn, failed }: { items: ResearchItem[
   );
 }
 
-function Row({ r }: { r: ResearchItem }) {
+function Row({ r, fresh }: { r: ResearchItem; fresh: boolean }) {
   const st = styleOf(r.learning_area);
   const I = st.icon;
   const tags = (r.tags ?? "").split(/[,،]/).map((t) => t.trim()).filter(Boolean).slice(0, 4);
   return (
-    <li className="flex gap-3 rounded-[1.25rem] bg-white p-3 shadow-[0_2px_12px_rgba(15,118,110,0.07)] ring-1 ring-slate-900/5 sm:p-4">
+    <li className="group relative flex gap-3 overflow-hidden rounded-[1.25rem] bg-white p-4 pl-5 shadow-[0_2px_12px_rgba(15,118,110,0.07)] ring-1 ring-slate-900/5 transition-shadow hover:shadow-[0_6px_20px_rgba(15,118,110,0.14)] focus-within:ring-2 focus-within:ring-[#0F766E]">
+      <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: st.color }} />
       <span aria-hidden className="hidden size-12 shrink-0 items-center justify-center rounded-2xl sm:flex" style={{ background: `${st.color}14`, color: st.color }}><I size={26} weight="duotone" /></span>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {r.research_type && <span className={`rounded-full px-2 py-0.5 font-bold ${r.research_type.includes("5") ? "bg-amber-100 text-amber-900" : "bg-teal-100 text-teal-900"}`}>{r.research_type}</span>}
+          {fresh && <span className="rounded-full bg-rose-600 px-2 py-0.5 font-bold text-white">ใหม่</span>}
+          <span className="font-medium" style={{ color: st.color }}>{[r.learning_area, r.grade_label].filter(Boolean).join(" · ")}</span>
+        </div>
         <h3 className="font-semibold leading-snug">
-          <Link href={`/research/${r.id}`} className="hover:text-[#0F766E] hover:underline">{r.title}</Link>
+          <Link href={`/research/${r.id}`} className="outline-none after:absolute after:inset-0 group-hover:text-[#0F766E]">{r.title}</Link>
         </h3>
         <p className="text-sm text-slate-700">{r.author}</p>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-          {r.research_type && <span className={`rounded-full px-2 py-0.5 font-bold ${r.research_type.includes("5") ? "bg-amber-100 text-amber-900" : "bg-teal-100 text-teal-900"}`}>{r.research_type}</span>}
-          <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: st.color }} />{[r.learning_area, r.grade_label].filter(Boolean).join(" · ") || "-"}</span>
-          <span>{formatThaiDate(r.published)}</span>
-          <span className="inline-flex items-center gap-1"><Eye size={14} /> {r.views.toLocaleString("th-TH")}</span>
-          <span className="inline-flex items-center gap-1"><DownloadSimple size={14} /> {r.downloads.toLocaleString("th-TH")}</span>
-        </div>
         {r.abstract && <p className="line-clamp-2 text-sm text-slate-600">{r.abstract}</p>}
-        {tags.length > 0 && <p className="flex flex-wrap gap-1">{tags.map((t) => <span key={t} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">#{t}</span>)}</p>}
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+          <span>{formatThaiDate(r.published)}</span>
+          <span className="inline-flex items-center gap-1"><Eye size={14} /><span className="sr-only">เข้าชม</span> {r.views.toLocaleString("th-TH")}</span>
+          <span className="inline-flex items-center gap-1"><DownloadSimple size={14} /><span className="sr-only">ขอไฟล์</span> {r.downloads.toLocaleString("th-TH")}</span>
+          {tags.map((t) => <span key={t} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-700">#{t}</span>)}
+        </div>
       </div>
-      <Link href={`/research/${r.id}`} className="hidden min-h-11 shrink-0 items-center self-center rounded-xl border-[1.5px] border-[#0F766E] px-3 text-sm font-semibold text-[#0F766E] hover:bg-teal-50 md:inline-flex">
-        รายละเอียด<span className="sr-only"> {r.title}</span>
-      </Link>
+      <ArrowRight aria-hidden size={22} className="hidden shrink-0 self-center text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-[#0F766E] md:block" />
     </li>
   );
 }
+
+const STEPS: [Icon, string, string][] = [
+  [MagnifyingGlass, "อ่านบทคัดย่อ", "เปิดได้ทันที ไม่ต้องเข้าสู่ระบบ"],
+  [NotePencil, "กรอกแบบขอไฟล์", "ชื่อ หน่วยงาน และวัตถุประสงค์"],
+  [SealCheck, "ผอ. อนุมัติ แล้วดาวน์โหลด", "ภายใน 7 วัน ผ่านลิงก์ติดตามคำขอ"],
+];
 
 function Num({ label, value }: { label: string; value: number }) {
   return (

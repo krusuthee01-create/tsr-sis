@@ -9,7 +9,7 @@ const BTN: Record<Variant, string> = {
   secondary: "bg-white text-ink border-[1.5px] border-slate-300 hover:bg-slate-50 disabled:text-slate-400",
   danger: "bg-red-600 text-white hover:bg-red-700 disabled:bg-slate-300",
   ghost: "text-navy-700 hover:bg-navy-50",
-  success: "bg-green-600 text-white hover:bg-green-700 disabled:bg-slate-300",
+  success: "bg-green-700 text-white hover:bg-green-800 disabled:bg-slate-300",
 };
 
 export function btnClass(variant: Variant = "primary", size: "md" | "lg" | "sm" = "md") {

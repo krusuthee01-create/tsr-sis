@@ -44,6 +44,7 @@ export default async function RequestStatus({ params, searchParams }: { params: 
               </section>
             )}
             <section className="flex flex-col gap-4 rounded-[1.5rem] bg-white p-5 shadow-[0_2px_12px_rgba(15,118,110,0.08)] md:p-6">
+              <Progress step={r.status === "pending" ? 2 : 3} bad={r.status === "rejected" || expired} />
               <div className="flex items-start gap-3">
                 {r.status === "pending" ? <Clock size={40} weight="duotone" className="shrink-0 text-amber-600" />
                   : r.status === "rejected" || expired ? <XCircle size={40} weight="duotone" className="shrink-0 text-red-600" />
@@ -80,5 +81,27 @@ export default async function RequestStatus({ params, searchParams }: { params: 
       </main>
       <PublicFooter />
     </div>
+  );
+}
+
+/** ความคืบหน้าของคำขอ: ส่งคำขอ → ผอ. พิจารณา → ดาวน์โหลด */
+function Progress({ step, bad }: { step: 2 | 3; bad: boolean }) {
+  const steps = ["ส่งคำขอ", "ผอ. พิจารณา", bad ? "ไม่ได้รับสิทธิ์" : "ดาวน์โหลด"];
+  return (
+    <ol aria-label="ความคืบหน้าของคำขอ" className="flex items-start">
+      {steps.map((t, i) => {
+        const n = i + 1;
+        const done = n < step || (n === 3 && step === 3 && !bad);
+        const cur = n === step && !done;
+        const tone = n === 3 && bad && step === 3 ? "bg-red-600 text-white" : done ? "bg-[#0F766E] text-white" : cur ? "bg-amber-500 text-white ring-4 ring-amber-100" : "bg-slate-100 text-slate-500";
+        return (
+          <li key={t} aria-current={cur ? "step" : undefined} className="relative flex flex-1 flex-col items-center gap-1 text-center">
+            {i > 0 && <span aria-hidden className={`absolute right-1/2 top-4 h-1 w-full -translate-y-1/2 ${n <= step ? "bg-[#0F766E]" : "bg-slate-200"}`} />}
+            <span className={`relative z-10 flex size-8 items-center justify-center rounded-full text-sm font-bold ${tone}`}>{done ? "✓" : n}</span>
+            <span className={`text-sm ${cur || done ? "font-semibold text-slate-900" : "text-muted"}`}>{t}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
