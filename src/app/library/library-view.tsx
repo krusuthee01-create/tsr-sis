@@ -2,16 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import QRCode from "qrcode";
 import {
   ArrowSquareOut, Atom, BookOpenText, Books, SealCheck, Calculator, Eye, FilePdf, GameController, Globe, GridFour, Heartbeat, ListBullets,
-  MagnifyingGlass, MusicNotes, Palette, Plus, QrCode, SignIn, Smiley, Translate, Wrench, X, YoutubeLogo, type Icon,
+  MagnifyingGlass, MusicNotes, Palette, QrCode, Smiley, Translate, Wrench, X, YoutubeLogo, type Icon,
 } from "@phosphor-icons/react";
 import { withBase } from "@/lib/base-path";
 import { mediaThumb } from "@/lib/work";
 import { formatThaiDate } from "@/lib/thai-date";
-import { PublicFooter } from "../research/public-shell";
+import { PublicFooter, PublicHeader } from "../research/public-shell";
 
 export type MediaItem = {
   id: string; title: string; learning_area: string | null; grade_label: string | null; media_type: string | null; url: string | null;
@@ -90,24 +89,7 @@ export function LibraryView({ items, signedIn, failed }: { items: MediaItem[]; s
 
   return (
     <div className="min-h-dvh bg-[#F5F8FF]">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
-          <Image src={withBase("/icons/logo.png")} alt="" width={44} height={44} className="size-11 shrink-0 rounded-full" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold text-navy-800">คลังสื่อการเรียนรู้ออนไลน์</p>
-            <p className="truncate text-sm text-muted">โรงเรียนอนุบาลเทพสุนทรินทร์ · สพป.แพร่ เขต 1</p>
-          </div>
-          {signedIn ? (
-            <Link href="/work/new?kind=teaching_media" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-navy-700 px-3.5 font-semibold text-white hover:bg-navy-800">
-              <Plus size={20} weight="bold" /> <span className="hidden sm:inline">ส่งสื่อ</span><span className="sr-only sm:hidden">ส่งสื่อ</span>
-            </Link>
-          ) : (
-            <Link href="/login" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border-[1.5px] border-navy-700 px-3.5 font-semibold text-navy-700 hover:bg-navy-50">
-              <SignIn size={20} /> <span className="hidden sm:inline">ครูเข้าสู่ระบบ</span><span className="sr-only sm:hidden">ครูเข้าสู่ระบบ</span>
-            </Link>
-          )}
-        </div>
-      </header>
+      <PublicHeader title="คลังสื่อการเรียนรู้ออนไลน์" home="/library" signedIn={signedIn} submitHref="/work/new?kind=teaching_media" submitLabel="ส่งสื่อ" />
 
       <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5">
         <section className="relative isolate overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-navy-800 via-navy-700 to-[#4338CA] px-5 py-6 text-white md:px-8 md:py-8">

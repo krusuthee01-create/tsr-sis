@@ -38,6 +38,7 @@ async function login(browser, user, mobile) {
   const t = await login(browser, "teacher.test", true);
   await t.goto(BASE + "/work/new?kind=teaching_media");
   await t.fill("#w-title", "เกมจับคู่เศษส่วน ป.5");
+  await t.selectOption("#w-area", "คณิตศาสตร์"); // กลุ่มสาระจำเป็นสำหรับสื่อ (ตรวจก่อนลิงก์)
   await t.selectOption("#w-mtype", "เกม/สื่ออินเตอร์แอคทีฟ");
   await t.fill("#w-url", "ไม่ใช่ลิงก์");
   await t.getByRole("button", { name: "ส่งสื่อการเรียนรู้", exact: true }).click();
