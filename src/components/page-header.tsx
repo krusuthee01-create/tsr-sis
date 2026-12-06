@@ -35,16 +35,17 @@ export function PageHeader({ title, subtitle, module = "home", help, back, actio
       <div className="pointer-events-none absolute -right-14 -top-16 size-48 rounded-full bg-white/15" aria-hidden />
       <div className="relative flex flex-wrap items-center gap-3">
         {back && (
-          <Link href={back} aria-label="ย้อนกลับ" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/20 hover:bg-white/30">
+          <Link href={back} aria-label="ย้อนกลับ" className="order-first flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/20 hover:bg-white/30">
             <CaretLeft size={24} weight="bold" />
           </Link>
         )}
-        <div className="min-w-0 flex-1">
+        {/* ชื่อหน้ากว้างอย่างน้อย 15rem ไม่ถูกปุ่มบีบ · จอแคบ: ปุ่ม ? อยู่แถวเดียวกับชื่อ ปุ่มคำสั่งลงแถวใหม่เต็มความกว้าง */}
+        <div className="order-1 min-w-[min(100%,15rem)] flex-1">
           <h1 className="text-xl font-semibold md:text-2xl">{title}</h1>
           {subtitle && <div className="mt-0.5 text-sm text-white/85">{subtitle}</div>}
         </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-        {help && <HelpButton topic={help} />}
+        {actions && <div className="order-3 flex w-full flex-wrap gap-2 lg:w-auto">{actions}</div>}
+        {help && <div className="order-2 lg:order-4"><HelpButton topic={help} /></div>}
       </div>
     </div>
   );
