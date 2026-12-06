@@ -5,6 +5,7 @@ import { formatThaiDate, todayISO, addDays, formatTime } from "@/lib/thai-date";
 import { classroomName, fullName, shortPrefix } from "@/lib/domain";
 import { Card, Badge, SectionTitle, EmptyState, LinkButton } from "@/components/ui";
 import { HelpButton } from "@/components/help";
+import { DirectorInbox } from "./director-inbox";
 
 type Progress = {
   classroom_id: number; grade: string; room: number; students: number;
@@ -17,6 +18,7 @@ export default async function HomePage() {
   const [profile, settings] = await Promise.all([getProfile(), getSettings()]);
   const today = todayISO();
   const isLeader = can(profile, "admin", "executive");
+  const isDirector = profile?.saraban_role === "director";
 
   const [{ data: schoolDay }, { data: progressData }] = await Promise.all([
     sb.rpc("is_school_day", { p_date: today }),
@@ -61,6 +63,8 @@ export default async function HomePage() {
         </Card>
       )}
 
+      {isDirector && <DirectorInbox today={today} />}
+
       {!schoolDay && (
         <Card className="bg-sky-50 text-sky-950">วันนี้ไม่ใช่วันเรียนตามปฏิทินของโรงเรียน (เสาร์-อาทิตย์ วันหยุด หรือนอกภาคเรียน)</Card>
       )}
@@ -82,7 +86,7 @@ export default async function HomePage() {
         );
       })}
 
-      <WorkAlerts staffId={profile?.id ?? ""} director={profile?.saraban_role === "director"} today={today} />
+      <WorkAlerts staffId={profile?.id ?? ""} today={today} />
 
       {alerts.length > 0 && (
         <Card className="bg-pink-50">
@@ -124,7 +128,7 @@ export default async function HomePage() {
         </Card>
       )}
 
-      {!myRooms.length && !isLeader && (
+      {!myRooms.length && !isLeader && !isDirector && (
         <EmptyState icon={<Chalkboard size={48} weight="duotone" className="text-sky-600" />} title="ท่านยังไม่ได้เป็นครูที่ปรึกษาของห้องใด"
           action={<LinkButton href="/attendance/subject" variant="primary">เช็กชื่อประจำวิชา</LinkButton>}>
           ถ้าท่านเป็นครูที่ปรึกษา แจ้งผู้ดูแลระบบให้กำหนดห้องที่หน้า &ldquo;ห้องเรียน&rdquo;
@@ -136,33 +140,18 @@ export default async function HomePage() {
   );
 }
 
-/** งานจาก ผอ.: ครูเห็นงานของตนที่เลย/ใกล้กำหนด ผอ. เห็นจำนวนงานที่เลยกำหนดและติดปัญหาทั้งโรงเรียน */
-async function WorkAlerts({ staffId, director, today }: { staffId: string; director: boolean; today: string }) {
+/** งานจาก ผอ.: งานของตนที่เลย/ใกล้กำหนด (ภาพรวมทั้งโรงเรียนของ ผอ. อยู่ในกล่อง "งานที่รอท่าน") */
+async function WorkAlerts({ staffId, today }: { staffId: string; today: string }) {
   if (!staffId) return null;
   const sb = await supabaseServer();
   const soon = addDays(today, 3);
   const { data } = await sb.from("task_assignees").select("status, tasks!inner(id, title, due_date, cancelled)")
     .eq("staff_id", staffId).neq("status", "done").eq("tasks.cancelled", false).not("tasks.due_date", "is", null).lte("tasks.due_date", soon);
   const mine = ((data ?? []) as unknown as { tasks: { id: string; title: string; due_date: string } }[]).map((r) => r.tasks).sort((a, b) => a.due_date.localeCompare(b.due_date));
-  let late = 0, blocked = 0;
-  if (director) {
-    const { data: all } = await sb.from("task_assignees").select("status, tasks!inner(due_date, cancelled)").neq("status", "done").eq("tasks.cancelled", false);
-    for (const r of (all ?? []) as unknown as { status: string; tasks: { due_date: string | null } }[]) {
-      if (r.status === "blocked") blocked++;
-      else if (r.tasks.due_date && r.tasks.due_date < today) late++;
-    }
-  }
-  if (!mine.length && !late && !blocked) return null;
+  if (!mine.length) return null;
   return (
     <Card className="bg-teal-50">
       <SectionTitle action={<Link href="/tasks" className="text-sm font-semibold text-teal-800 underline">ดูทั้งหมด</Link>}>งานที่ต้องติดตาม</SectionTitle>
-      {(late > 0 || blocked > 0) && (
-        <Link href="/tasks" className="mb-2 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 hover:bg-teal-100/50">
-          <Warning size={26} weight="duotone" className="shrink-0 text-red-600" />
-          <span className="flex-1 font-semibold">{[late && `เลยกำหนด ${late} รายการ`, blocked && `ครูแจ้งติดปัญหา ${blocked} รายการ`].filter(Boolean).join(" · ")}</span>
-          <CaretRight size={20} className="text-teal-700" />
-        </Link>
-      )}
       <ul className="flex flex-col gap-2">
         {mine.map((t) => (
           <li key={t.id}>
