@@ -66,7 +66,7 @@ export function CareCriteria({ sdq, eq, rules }: { sdq: Cut; eq: Cut; rules: Rec
       <section>
         <SectionTitle>เกณฑ์แปลผล SDQ</SectionTitle>
         <p className="mb-2 text-sm text-muted">คะแนน ≤ ช่องแรก = ปกติ, ≤ ช่องที่สอง = เสี่ยง, มากกว่านั้น = มีปัญหา · ด้านสัมพันธภาพทางสังคม: คะแนน ≤ ค่าที่กำหนด = ไม่มีจุดแข็ง ค่าเริ่มต้นตามคู่มือกรมสุขภาพจิต ปรับได้ตามที่โรงเรียนใช้</p>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table">
             <thead><tr><th>ด้าน</th>{Object.keys(INFORMANTS).map((k) => <th key={k}>{INFORMANTS[k]}<br /><span className="font-normal">ปกติ ≤ / เสี่ยง ≤</span></th>)}</tr></thead>
             <tbody>
@@ -91,7 +91,7 @@ export function CareCriteria({ sdq, eq, rules }: { sdq: Cut; eq: Cut; rules: Rec
       <section>
         <SectionTitle>ช่วงคะแนนปกติ EQ</SectionTitle>
         <p className="mb-2 text-sm text-muted">ใส่ช่วงคะแนนปกติ (ต่ำสุด–สูงสุด) ตามคู่มือแบบประเมิน EQ ที่โรงเรียนใช้ ต่ำกว่าช่วง = ต่ำกว่าปกติ สูงกว่าช่วง = สูงกว่าปกติ เว้นว่างได้ถ้ายังไม่ใช้</p>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table">
             <thead><tr><th>ด้าน</th><th>ฉบับ 3–5 ปี (ต่ำสุด–สูงสุด)</th><th>ฉบับ 6–11 ปี (ต่ำสุด–สูงสุด)</th></tr></thead>
             <tbody>

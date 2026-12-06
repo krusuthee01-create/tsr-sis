@@ -139,7 +139,7 @@ async function ClassSummary({ round, classroom }: { round: Round; classroom: { i
       </div>
       <Card className="p-0 md:p-0">
         <div className="border-b border-line px-4 py-3 font-semibold">{problems.length ? `นักเรียนที่ควรติดตาม ${problems.length} คน` : "รายชื่อทั้งห้อง"}</div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table">
             <thead><tr><th>เลขที่</th><th>ชื่อ-สกุล</th><th>น้ำหนัก</th><th>ส่วนสูง</th><th>น้ำหนัก/อายุ</th><th>ส่วนสูง/อายุ</th><th>น้ำหนัก/ส่วนสูง</th></tr></thead>
             <tbody>
@@ -207,7 +207,7 @@ async function SchoolSummary({ round }: { round: Round }) {
         ))}
       </div>
       <Card className="p-0 md:p-0">
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table">
             <thead><tr>{grid[0].map((h) => <th key={String(h)}>{h}</th>)}</tr></thead>
             <tbody>

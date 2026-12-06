@@ -142,7 +142,7 @@ async function RoomTab({ classroom, year, term, showGpa }: { classroom: Room; ye
         <ExportButton filename={`${title}.xlsx`} sheets={[{ name: "ผลการเรียน", rows: excel }]} />
         <PrintButton />
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
         <table className="data-table text-center">
           <thead>
             <tr><th>เลขที่</th><th className="text-left">ชื่อ-สกุล</th>
@@ -174,7 +174,7 @@ async function distribution(year: number, term: number) {
 
 function DistTable({ rows, first }: { rows: (Dist & { label: string })[]; first: string }) {
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
       <table className="data-table text-center">
         <thead><tr><th className="text-left">{first}</th><th>จำนวน</th>{GRADE_COLS.map(([, l]) => <th key={l}>{l}</th>)}<th>เฉลี่ย</th><th>ร้อยละ 3 ขึ้นไป</th></tr></thead>
         <tbody>
@@ -338,7 +338,7 @@ async function SchoolTab({ year, term }: { year: number; term: number }) {
       </div>
       <Card className="p-0 md:p-0">
         <div className="px-4 pt-4"><SectionTitle>รายกลุ่มสาระการเรียนรู้ (เทียบปีก่อน)</SectionTitle></div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table text-center">
             <thead><tr><th className="text-left">กลุ่มสาระ</th><th>จำนวน</th><th>เฉลี่ย</th><th>ร้อยละ 3 ขึ้นไป</th><th>ปี {year - 1}</th><th>เปลี่ยนแปลง</th><th>0 ร มส</th></tr></thead>
             <tbody>

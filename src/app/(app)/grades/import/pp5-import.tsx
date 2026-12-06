@@ -113,7 +113,7 @@ function Pp5Checklist({ it }: { it: Item }) {
   return (
     <details className="rounded-xl border border-line" open>
       <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">ตรวจรายชีต: นำเข้าอะไรบ้าง</summary>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
         <table className="data-table text-sm">
           <thead><tr><th>ชีต</th><th>พบในไฟล์</th><th>จะทำ</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.sheet} className={r.warn ? "bg-amber-50" : ""}><td className="font-semibold">{r.sheet}</td><td>{r.found}</td><td>{r.action}{r.warn ? " · กรอกไม่ครบห้อง" : ""}</td></tr>)}</tbody>

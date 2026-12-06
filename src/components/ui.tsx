@@ -142,7 +142,7 @@ export function LinkTabs({ tabs, current }: { tabs: { id: string; label: string;
     <nav className="no-print -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="หมวด">
       {tabs.map((t) => (
         <Link key={t.id} href={t.href} aria-current={t.id === current ? "page" : undefined}
-          className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${t.id === current ? "bg-navy-700 text-white" : "border-[1.5px] border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
+          className={`flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold ${t.id === current ? "bg-navy-700 text-white" : "border-[1.5px] border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
           {t.label}
         </Link>
       ))}

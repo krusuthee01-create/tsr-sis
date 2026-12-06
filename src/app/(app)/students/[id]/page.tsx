@@ -453,7 +453,7 @@ async function GradesTab({ studentId }: { studentId: string }) {
               {TERM_LABEL[term]} ปีการศึกษา {year}
             </SectionTitle>
             {list.length > 0 && (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
                 <table className="data-table">
                   <thead><tr><th>รหัส</th><th>รายวิชา</th><th className="text-center">ชั่วโมง</th><th className="text-center">คะแนน</th><th className="text-center">เกรด</th></tr></thead>
                   <tbody>{list.map((r) => (

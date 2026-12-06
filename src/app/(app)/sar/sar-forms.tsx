@@ -37,7 +37,7 @@ export function TargetsEditor({ year, sections, metrics, prev, editable }: { yea
       {sections.map((s) => (
         <Card key={s} className="p-0 md:p-0">
           <p className="border-b border-line px-4 py-3 font-semibold">{s}</p>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
             <table className="data-table">
               <thead><tr><th>ตัวชี้วัด</th><th className="text-center">ผล</th><th className="text-center">เป้าหมาย</th><th className="text-center">ปีก่อน</th></tr></thead>
               <tbody>
@@ -113,7 +113,7 @@ export function NationalTests({ year, rows, editable }: { year: number; rows: Na
             className={`min-h-10 rounded-xl px-4 text-sm font-bold ${test === k ? "bg-violet-700 text-white" : "bg-slate-100"}`}>{k}</button>
         ))}
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
         <table className="data-table text-center">
           <thead><tr><th className="text-left">{test === "RT" ? "สมรรถนะ" : "วิชา/ด้าน"}</th><th>โรงเรียน</th><th>จังหวัด</th><th>ประเทศ</th><th>ผู้เข้าสอบ</th><th>ปีก่อน (โรงเรียน)</th></tr></thead>
           <tbody>

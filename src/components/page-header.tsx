@@ -4,16 +4,16 @@ import { HelpButton } from "./help";
 
 export const MODULE_COLORS = {
   home: "#1E3A8A",
-  attendance: "#16A34A",
-  nutrition: "#EA580C",
-  care: "#DB2777",
+  attendance: "#15803D",
+  nutrition: "#C2410C",
+  care: "#BE185D",
   grades: "#7C3AED",
   sar: "#6D28D9",
-  registry: "#0284C7",
+  registry: "#0277BD",
   staff: "#0369A1",
   reports: "#7C3AED",
   system: "#334155",
-  manual: "#DB2777",
+  manual: "#BE185D",
   saraban: "#B91C1C",
   tasks: "#0F766E",
   calendar: "#0E7490",
@@ -42,7 +42,7 @@ export function PageHeader({ title, subtitle, module = "home", help, back, actio
         {/* ชื่อหน้ากว้างอย่างน้อย 15rem ไม่ถูกปุ่มบีบ · จอแคบ: ปุ่ม ? อยู่แถวเดียวกับชื่อ ปุ่มคำสั่งลงแถวใหม่เต็มความกว้าง */}
         <div className="order-1 min-w-[min(100%,15rem)] flex-1">
           <h1 className="text-xl font-semibold md:text-2xl">{title}</h1>
-          {subtitle && <div className="mt-0.5 text-sm text-white/85">{subtitle}</div>}
+          {subtitle && <div className="mt-0.5 text-sm text-white">{subtitle}</div>}
         </div>
         {actions && <div className="order-3 flex w-full flex-wrap gap-2 lg:w-auto">{actions}</div>}
         {help && <div className="order-2 lg:order-4"><HelpButton topic={help} /></div>}

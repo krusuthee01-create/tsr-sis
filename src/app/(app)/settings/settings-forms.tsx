@@ -238,7 +238,7 @@ export function SubjectsEditor({ subjects }: { subjects: Subject[] }) {
           <button key={g} type="button" onClick={() => setFilter(g)} className={`rounded-full px-3 py-1.5 text-sm font-bold ${filter === g ? "bg-violet-600 text-white" : "bg-slate-100"}`}>{g || "ทั้งหมด"}</button>
         ))}
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
         <table className="data-table">
           <thead><tr><th>รหัส</th><th>ชื่อวิชา</th><th>ชั้น</th><th>ชม./ปี</th><th /></tr></thead>
           <tbody>

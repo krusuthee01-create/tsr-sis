@@ -192,7 +192,7 @@ async function Archive({ sb, sp, terms, selected, reviewer }: { sb: SB; sp: SP; 
         </form>
       </Card>
       {rows.length ? (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table">
             <thead><tr><th>ครูผู้สอน</th><th>กลุ่มสาระ</th><th>ชั้น</th><th>รายวิชา/หน่วย</th><th>วันที่ส่ง</th><th>สถานะ</th></tr></thead>
             <tbody>
@@ -267,7 +267,7 @@ async function Track({ sb, sp, terms, selected }: { sb: SB; sp: SP; terms: TermO
       <SectionTitle action={<ExportButton filename={`ติดตามการส่งงาน-${m || selected.key}`} sheet="ติดตามการส่งงาน" rows={exportRows} widths={[28, 28, 26, 10, 10, 12, 16]} />}>
         การส่งงาน{scope}
       </SectionTitle>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
         <table className="data-table">
           <thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>ตำแหน่ง/วิทยฐานะ</th><th>กลุ่มสาระ</th><th className="text-right">แผนฯ</th><th className="text-right">บันทึกฯ</th><th>ส่งล่าสุด</th><th>สถานะ</th></tr></thead>
           <tbody>

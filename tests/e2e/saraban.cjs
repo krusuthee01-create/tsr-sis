@@ -278,7 +278,7 @@ async function register(page, file, subject, secret) {
   });
   ok(!pageKeys.some((p) => p === "/sis/saraban" || p.startsWith("/sis/saraban/")), `ไม่เก็บหน้าสารบรรณในแคชหน้าเว็บ (${pageKeys.length} รายการ)`);
   // เครื่องใช้ร่วมกัน: ออกจากระบบแล้ว PDF ที่เก็บไว้ต้องหายไป
-  await t.locator("summary[aria-label='เมนูของฉัน']").click();
+  await t.locator("summary", { hasText: "เมนูของฉัน" }).click();
   await t.getByRole("button", { name: "ออกจากระบบ" }).click();
   await t.waitForURL("**/sis/login");
   ok(!(await t.evaluate(() => caches.has("tsr-saraban-files"))), "ออกจากระบบแล้วลบแคช PDF สารบรรณ");

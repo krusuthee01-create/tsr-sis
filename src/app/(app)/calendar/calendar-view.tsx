@@ -64,7 +64,7 @@ export function CalendarView({ ym, today, events, canEdit, myId, groups, staff }
             return (
               <button key={d} type="button" onClick={() => setDay(day === d ? null : d)} aria-pressed={day === d} aria-label={`${formatThaiDate(d, "long")} ${list.length} รายการ`}
                 className={`flex min-h-16 flex-col items-stretch rounded-lg border p-1 text-left md:min-h-24 ${day === d ? "border-navy-700 ring-2 ring-navy-700" : "border-line"} ${holiday || weekend ? "bg-slate-50" : "bg-white"}`}>
-                <span className={`text-sm font-bold ${d === today ? "flex size-6 items-center justify-center rounded-full bg-navy-700 text-white" : holiday ? "text-green-700" : weekend ? "text-slate-400" : ""}`}>{Number(d.slice(8))}</span>
+                <span className={`text-sm font-bold ${d === today ? "flex size-6 items-center justify-center rounded-full bg-navy-700 text-white" : holiday ? "text-green-700" : weekend ? "text-slate-500" : ""}`}>{Number(d.slice(8))}</span>
                 <span className="flex flex-wrap gap-0.5 md:hidden">
                   {list.slice(0, 4).map((e) => <span key={e.id} className="size-2 rounded-full" style={{ background: EVENT_KIND[e.kind]?.fg }} />)}
                 </span>

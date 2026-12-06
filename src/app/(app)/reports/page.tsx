@@ -79,7 +79,7 @@ async function Monthly({ sp }: { sp: SP }) {
       <PrintHeader title="รายงานสรุปการมาเรียน" school={settings?.school_name ?? ""} lines={[`ชั้น ${room} ประจำเดือน${monthLabel} ปีการศึกษา ${settings?.current_year ?? ""}`, `จำนวนวันเรียน ${schoolDays} วัน`]} />
       <Card className="p-0 md:p-0">
         <div className="no-print border-b border-line px-4 py-3 font-semibold">{room} · {monthLabel} · วันเรียน {schoolDays} วัน</div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table">
             <thead><tr><th>เลขที่</th><th>ชื่อ-สกุล</th><th>มา</th><th>สาย</th><th>ลาป่วย</th><th>ลากิจ</th><th>ขาด</th><th>ร้อยละ</th></tr></thead>
             <tbody>
@@ -132,7 +132,7 @@ async function Daily({ sp }: { sp: SP }) {
       </Card>
       <PrintHeader title="รายงานการมาเรียนประจำวัน" school={settings?.school_name ?? ""} lines={[formatThaiDate(date, "long")]} />
       <Card className="p-0 md:p-0">
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table">
             <thead><tr>{grid[0].map((h) => <th key={String(h)}>{h}</th>)}</tr></thead>
             <tbody>
@@ -172,7 +172,7 @@ async function Usage({ sp }: { sp: SP }) {
       </Card>
       {error && <p className="rounded-xl bg-red-50 p-3 text-red-800">{error.message}</p>}
       <Card className="p-0 md:p-0">
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table">
             <thead><tr><th>ครู</th><th>ใช้งานล่าสุด</th><th>บันทึกประจำวัน (ครั้ง)</th><th>การแก้ไขข้อมูล</th></tr></thead>
             <tbody>

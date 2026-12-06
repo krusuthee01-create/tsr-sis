@@ -105,7 +105,7 @@ async function Overview({ sb, today }: { sb: SB; today: string }) {
       )}
       <Card>
         <SectionTitle>งานรายครู</SectionTitle>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="w-full min-w-[32rem] text-sm">
             <thead><tr className="border-b border-line text-left text-muted"><th className="py-2">ครู</th><th className="text-right">ค้าง</th><th className="text-right">เลยกำหนด</th><th className="text-right">ติดปัญหา</th><th className="text-right">เสร็จ</th></tr></thead>
             <tbody>

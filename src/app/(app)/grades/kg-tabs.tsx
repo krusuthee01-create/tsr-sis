@@ -44,7 +44,7 @@ export async function KgRoomTab({ classroom, year, term }: { classroom: Room; ye
         <ExportButton filename={`${title}.xlsx`} sheets={[{ name: "พัฒนาการ", rows: excel }]} />
         <PrintButton />
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
         <table className="data-table text-center">
           <thead><tr><th>เลขที่</th><th className="text-left">ชื่อ-สกุล</th>{KG_DOMAINS.map((d) => <th key={d.key}>{d.label.replace("ด้าน", "")}</th>)}</tr></thead>
           <tbody>
@@ -71,7 +71,7 @@ function countLevels(list: DevRow[], key: string): Record<1 | 2 | 3, number> & {
 
 function LevelTable({ groups }: { groups: { label: string; list: DevRow[] }[] }) {
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
       <table className="data-table text-center">
         <thead><tr><th className="text-left">กลุ่ม</th><th className="text-left">ด้าน</th><th>จำนวน</th><th>ดี</th><th>พอใช้</th><th>ควรส่งเสริม</th><th>ร้อยละระดับดี</th></tr></thead>
         <tbody>

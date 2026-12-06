@@ -72,7 +72,7 @@ export function AppShell({ profile, schoolName, children }: { profile: Profile; 
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="no-print sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white/95 px-3 py-2 backdrop-blur md:px-5">
-          <Link href="/" className="flex items-center gap-2 lg:hidden" aria-label="หน้าแรก">
+          <Link href="/" className="flex items-center gap-2 lg:hidden" aria-label="TSR-SIS หน้าแรก">
             <Image src={withBase("/icons/logo.png")} alt="" width={36} height={36} className="size-9 rounded-full" />
             <span className="font-display font-semibold text-navy-700">TSR-SIS</span>
           </Link>
@@ -185,8 +185,8 @@ function UserMenu({ name }: { name: string }) {
 
   return (
     <details ref={ref} className="relative">
-      <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-xl bg-navy-700 font-display font-semibold text-white [&::-webkit-details-marker]:hidden" aria-label="เมนูของฉัน">
-        {name.replace(/^(นาย|นางสาว|นาง|ครู)/, "").slice(0, 1)}
+      <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-xl bg-navy-700 font-display font-semibold text-white [&::-webkit-details-marker]:hidden">
+        <span aria-hidden>{name.replace(/^(นาย|นางสาว|นาง|ครู)/, "").slice(0, 1)}</span><span className="sr-only">เมนูของฉัน</span>
       </summary>
       <div className="absolute right-0 top-13 z-40 w-64 rounded-2xl border border-line bg-white p-2 shadow-xl">
         <p className="truncate px-3 py-2 text-sm font-semibold">{name}</p>

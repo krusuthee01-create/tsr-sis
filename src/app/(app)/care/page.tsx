@@ -86,7 +86,7 @@ async function Overview() {
           <ExportButton filename="ภาพรวมการดูแลช่วยเหลือ" sheets={[{ name: "ภาพรวม", rows: grid }]} />
           <PrintButton />
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table">
             <thead><tr>{grid[0].map((h) => <th key={String(h)}>{h}</th>)}</tr></thead>
             <tbody>
@@ -141,7 +141,7 @@ async function Assess({ classroomId, year, term }: { classroomId: number; year: 
         <Link href={`/care?tab=assess&c=${classroomId}&t=1`} className={`rounded-full px-3 py-1.5 text-sm font-bold ${term === 1 ? "bg-pink-600 text-white" : "bg-slate-100"}`}>ภาค 1</Link>
         <Link href={`/care?tab=assess&c=${classroomId}&t=2`} className={`rounded-full px-3 py-1.5 text-sm font-bold ${term === 2 ? "bg-pink-600 text-white" : "bg-slate-100"}`}>ภาค 2</Link>
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
         <table className="data-table">
           <thead><tr><th>เลขที่</th><th>ชื่อ-สกุล</th>{Object.values(INFORMANTS).map((l) => <th key={l}>SDQ {l}</th>)}<th>EQ</th></tr></thead>
           <tbody>

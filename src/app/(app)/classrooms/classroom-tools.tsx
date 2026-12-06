@@ -125,7 +125,7 @@ export function RosterManager({ classroomId, title, roster, classrooms }: {
       <SectionTitle action={<Button variant="secondary" size="sm" onClick={renumber} disabled={busy || !roster.length}><SortAscending size={20} weight="duotone" /> เรียงเลขที่ใหม่</Button>}>
         นักเรียน {title} ({roster.filter((r) => r.status === "studying").length} คน)
       </SectionTitle>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
         <table className="data-table">
           <thead><tr><th>เลขที่</th><th>ชื่อ-สกุล</th><th>สถานะ</th><th>ย้ายไปห้อง</th></tr></thead>
           <tbody>

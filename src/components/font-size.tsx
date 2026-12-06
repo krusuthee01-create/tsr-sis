@@ -32,10 +32,10 @@ export function FontSizeControl({ initial }: { initial: number }) {
 
   return (
     <div className="flex items-center gap-0.5 rounded-xl bg-slate-100 p-1" role="group" aria-label="ขนาดตัวอักษร">
-      <button type="button" onClick={() => change(-1)} disabled={scale <= STEPS[0]} aria-label="ลดขนาดตัวอักษร"
-        className="size-9 rounded-lg text-sm font-bold text-slate-700 hover:bg-white disabled:opacity-40">A−</button>
-      <button type="button" onClick={() => change(1)} disabled={scale >= STEPS[STEPS.length - 1]} aria-label="เพิ่มขนาดตัวอักษร"
-        className="size-9 rounded-lg bg-white text-base font-bold text-navy-700 shadow-sm disabled:opacity-40">A+</button>
+      <button type="button" onClick={() => change(-1)} disabled={scale <= STEPS[0]} aria-label="A− ลดขนาดตัวอักษร"
+        className="size-11 rounded-lg text-sm font-bold text-slate-700 hover:bg-white disabled:opacity-40">A−</button>
+      <button type="button" onClick={() => change(1)} disabled={scale >= STEPS[STEPS.length - 1]} aria-label="A+ เพิ่มขนาดตัวอักษร"
+        className="size-11 rounded-lg bg-white text-base font-bold text-navy-700 shadow-sm disabled:opacity-40">A+</button>
     </div>
   );
 }
