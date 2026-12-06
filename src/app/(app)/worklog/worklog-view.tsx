@@ -7,6 +7,7 @@ import { Button, Card, EmptyState, Field, Stat } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { downloadXlsx } from "@/lib/excel";
 import { formatThaiDate } from "@/lib/thai-date";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { LOG_CATEGORY } from "@/lib/tasks";
 
 export type LogRow = { id: string; log_date: string; category: string; detail: string; hours: number | null; task_id: string | null; tasks: { title: string } | null };
@@ -132,7 +133,7 @@ function AddLog({ today, tasks, staffId }: { today: string; tasks: { id: string;
     <Card className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">เพิ่มบันทึก</h2>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="วันที่" htmlFor="w-date" required><input id="w-date" type="date" max={today} className={input} value={f.log_date} onChange={(e) => set({ log_date: e.target.value })} /></Field>
+        <Field label="วันที่" htmlFor="w-date" required><ThaiDateInput id="w-date" max={today} value={f.log_date} onChange={(d) => set({ log_date: d })} quick /></Field>
         <Field label="ประเภทงาน" htmlFor="w-cat" required>
           <select id="w-cat" className={input} value={f.category} onChange={(e) => set({ category: e.target.value })}>
             {Object.entries(LOG_CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
