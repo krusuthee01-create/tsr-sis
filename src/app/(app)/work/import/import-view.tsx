@@ -51,7 +51,9 @@ export function ImportView({ staff }: { staff: { id: string; name: string }[] })
     const m = new Map<string, { name: string; n: number; id: string | null }>();
     for (const p of parsed ?? []) {
       const name = ownerName(p);
-      const e = m.get(name) ?? { name, n: 0, id: byKey.get(nameKey(name)) ?? null };
+      const k = nameKey(name);
+      // ระบบคลังสื่อเดิมบางรายการพิมพ์ "ครู" นำหน้าชื่อ (เช่น ครูสมใจ ใจดี) — ลองตัดออกถ้าจับคู่ไม่ได้
+      const e = m.get(name) ?? { name, n: 0, id: byKey.get(k) ?? (k.startsWith("ครู") ? byKey.get(k.slice(3)) : undefined) ?? null };
       e.n++; m.set(name, e);
     }
     return [...m.values()].sort((a, b) => Number(Boolean(a.id)) - Number(Boolean(b.id)) || a.name.localeCompare(b.name, "th"));
