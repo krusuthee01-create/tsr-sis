@@ -11,6 +11,7 @@ import {
 import { withBase } from "@/lib/base-path";
 import { mediaThumb } from "@/lib/work";
 import { formatThaiDate } from "@/lib/thai-date";
+import { PublicFooter } from "../research/public-shell";
 
 export type MediaItem = {
   id: string; title: string; learning_area: string | null; grade_label: string | null; media_type: string | null; url: string | null;
@@ -199,7 +200,7 @@ export function LibraryView({ items, signedIn, failed }: { items: MediaItem[]; s
           )}
         </section>
       </main>
-      <footer className="py-6 text-center text-sm text-muted">โรงเรียนอนุบาลเทพสุนทรินทร์ · ระบบสารสนเทศนักเรียน TSR-SIS</footer>
+      <PublicFooter />
       {qr && <QrDialog m={qr} onClose={() => setQr(null)} />}
     </div>
   );

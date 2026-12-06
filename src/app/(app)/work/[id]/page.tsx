@@ -48,6 +48,7 @@ export default async function WorkDetail({ params, searchParams }: { params: Pro
   const first = fl.find((f) => f.drive_file_id && /\.pdf$/i.test(f.name)) ?? fl.find((f) => f.drive_file_id && /\.(png|jpe?g)$/i.test(f.name));
   const legacy = !first ? legacyPreview(fl.find((f) => f.external_url)?.external_url ?? null) : null;
   const media = kind === "teaching_media";
+  const research = kind === "research";
   const mediaUrl = (w.media_url as string | null) ?? null;
   const yt = youtubeId(mediaUrl);
   const previewSrc = first ? withBase(`/work/api/file/${first.id}`) : legacy ?? (yt ? `https://www.youtube-nocookie.com/embed/${yt}` : legacyPreview(mediaUrl));
@@ -55,12 +56,13 @@ export default async function WorkDetail({ params, searchParams }: { params: Pro
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
       <PageHeader title={k.label} module="work" back="/work" help="work" subtitle={`${fullName(staff)} · ภาคเรียนที่ ${w.term}/${w.year}`}
-        actions={(w.kind === "lesson_plan" || media) && status !== "draft" ? (
+        actions={(w.kind === "lesson_plan" || media || research) && status !== "draft" ? (
           <Link href={`/work/${id}/print`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/20 px-3 font-bold hover:bg-white/30"><Printer size={20} /> พิมพ์บันทึกข้อความ</Link>
         ) : undefined} />
       {sp.sent && status === "pending" && <p className="rounded-xl bg-green-50 p-3 font-semibold text-green-800" role="status">ส่งงานเรียบร้อยแล้ว ผู้บริหารได้รับแจ้งเตือนแล้ว</p>}
       {status === "draft" && owner && <p className="rounded-xl bg-amber-50 p-3 font-semibold text-amber-900" role="status">งานนี้ยังไม่ได้ส่ง — {media ? "ใส่ลิงก์สื่อ (แก้ไขรายละเอียด) หรือแนบไฟล์" : "แนบไฟล์อย่างน้อย 1 ไฟล์"} ระบบจะส่งให้ผู้บริหารตรวจทันที</p>}
       {media && status === "approved" && <p className="rounded-xl bg-green-50 p-3 font-semibold text-green-800" role="status">สื่อนี้อยู่ในคลังสื่อการเรียนรู้ของโรงเรียนแล้ว · <Link href="/library" className="underline">เปิดคลังสื่อ</Link> (เปิดชม {Number(w.views ?? 0)} ครั้ง)</p>}
+      {research && status === "approved" && <p className="rounded-xl bg-green-50 p-3 font-semibold text-green-800" role="status">งานวิจัยนี้อยู่ในคลังวิจัยของโรงเรียนแล้ว · <Link href={`/research/${id}`} className="underline">เปิดในคลังวิจัย</Link> (เข้าชม {Number(w.views ?? 0)} ครั้ง · ขอไฟล์ {Number(w.downloads ?? 0)} ครั้ง)</p>}
       {status === "returned" && owner && <p className="rounded-xl bg-red-50 p-3 font-semibold text-red-800" role="status">ผู้บริหารส่งคืนให้แก้ไข — อ่านข้อเสนอแนะด้านล่าง แล้ว{media ? "แก้ไขรายละเอียด/ลิงก์ หรือ" : ""}แนบไฟล์ที่แก้ไขแล้ว ระบบจะส่งให้ตรวจอีกครั้ง</p>}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
@@ -84,7 +86,7 @@ export default async function WorkDetail({ params, searchParams }: { params: Pro
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-muted">{mediaUrl ? "สื่อนี้เป็นลิงก์ ไม่มีไฟล์แนบ" : "ยังไม่มีไฟล์"}</p>}
+            ) : <p className="text-muted">{research && mediaUrl ? "ไฟล์อยู่ในระบบคลังวิจัยเดิม (ลิงก์ด้านขวา)" : mediaUrl ? "สื่อนี้เป็นลิงก์ ไม่มีไฟล์แนบ" : "ยังไม่มีไฟล์"}</p>}
             {owner && status !== "approved" && <OwnerActions id={id} status={status} />}
           </Card>
         </div>
@@ -95,7 +97,21 @@ export default async function WorkDetail({ params, searchParams }: { params: Pro
             <Info label="ครูผู้สอน" value={fullName(staff)} />
             <Info label="ตำแหน่ง" value={[staff?.position, staff?.academic_rank].filter(Boolean).join(" ") || "-"} />
             <Info label="กลุ่มสาระ" value={w.learning_area ?? "-"} />
-            {media ? (
+            {research ? (
+              <>
+                <Info label="ระดับชั้น" value={w.grade_label ?? "-"} />
+                <Info label="ชื่องานวิจัย" value={w.title} />
+                <Info label="ประเภทงานวิจัย" value={(w.media_type as string | null) ?? "-"} />
+                {w.tags && <Info label="คำค้น" value={w.tags as string} />}
+                <Info label="บทคัดย่อ" value={(w.abstract as string | null) ?? "-"} />
+                {mediaUrl && (
+                  <div className="flex flex-col">
+                    <span className="text-sm text-muted">ไฟล์จากระบบเดิม (เฉพาะบุคลากร)</span>
+                    <a href={mediaUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-navy-700 hover:underline">เปิดไฟล์ <ArrowSquareOut size={16} className="shrink-0" /></a>
+                  </div>
+                )}
+              </>
+            ) : media ? (
               <>
                 <Info label="ระดับชั้น" value={w.grade_label ?? "-"} />
                 <Info label="ชื่อสื่อ" value={w.title} />

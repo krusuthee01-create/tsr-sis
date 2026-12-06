@@ -8,13 +8,15 @@ import { pushToStaff } from "@/lib/saraban/push";
 import { DriveSetupError, driveFolderId, getFileMeta, trashFile } from "@/lib/saraban/drive";
 import { knownFolderId } from "@/lib/saraban/drive-folders";
 import { MAX_UPLOAD_BYTES } from "@/lib/saraban/types";
-import { WORK_KINDS, isWorkKind, workFolderSteps, type ImportItem, type LegacyMediaItem } from "@/lib/work";
+import { WORK_KINDS, isWorkKind, workFolderSteps, type ImportItem, type LegacyMediaItem, type LegacyResearchItem } from "@/lib/work";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export type WorkInput = {
   kind: string; year: number; term: number; learning_area: string; subject_code: string; title: string; grade_label: string; note: string;
   /** เฉพาะสื่อการเรียนรู้ */
   media_type?: string; media_url?: string;
+  /** เฉพาะงานวิจัย */
+  abstract?: string; tags?: string;
 };
 
 const thai = (m: string | undefined, fallback: string) => (m && /[฀-๿]/.test(m) ? m : fallback);
@@ -140,6 +142,7 @@ export async function reviewWork(id: string, status: "approved" | "returned" | "
   }
   revalidatePath("/work");
   revalidatePath("/library");
+  revalidatePath("/research");
   return { ok: true };
 }
 
@@ -164,4 +167,27 @@ export async function importMedia(items: LegacyMediaItem[]): Promise<Result<{ in
   revalidatePath("/library");
   const r = data as { inserted: number; updated: number };
   return { ok: true, inserted: r.inserted, updated: r.updated };
+}
+
+/** นำเข้างานวิจัยจากระบบคลังวิจัยเดิม (ชีต Research) */
+export async function importResearch(items: LegacyResearchItem[]): Promise<Result<{ inserted: number; updated: number }>> {
+  if (!Array.isArray(items) || items.length > 500) return { ok: false, error: "ข้อมูลมากเกินไป (ครั้งละไม่เกิน 500 รายการ)" };
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("research_import", { p: items });
+  if (error) return { ok: false, error: thai(error.message, "นำเข้าไม่สำเร็จ") };
+  revalidatePath("/work");
+  revalidatePath("/research");
+  const r = data as { inserted: number; updated: number };
+  return { ok: true, inserted: r.inserted, updated: r.updated };
+}
+
+/** ผอ./ผู้ดูแลระบบ พิจารณาคำขอดาวน์โหลดไฟล์วิจัย */
+export async function decideResearchRequest(id: string, status: "approved" | "rejected" | "pending", reason: string): Promise<Result> {
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !["approved", "rejected", "pending"].includes(status)) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("research_request_decide", { p_id: id, p_status: status, p_reason: String(reason ?? "").slice(0, 500) });
+  if (error) return { ok: false, error: thai(error.message, "บันทึกไม่สำเร็จ") };
+  revalidatePath("/work/requests");
+  revalidatePath("/");
+  return { ok: true };
 }

@@ -16,9 +16,10 @@ export default async function PrintWork({ params }: { params: Promise<{ id: stri
     getSettings(),
     sb.from("work_submissions").select("*, staff:staff!work_submissions_staff_id_fkey(prefix, first_name, last_name, position, academic_rank)").eq("id", id).maybeSingle(),
   ]);
-  if (!w || (w.kind !== "lesson_plan" && w.kind !== "teaching_media")) notFound();
+  if (!w || (w.kind !== "lesson_plan" && w.kind !== "teaching_media" && w.kind !== "research")) notFound();
   const media = w.kind === "teaching_media";
-  const what = media ? "สื่อการจัดการเรียนรู้" : "แผนการจัดการเรียนรู้";
+  const research = w.kind === "research";
+  const what = media ? "สื่อการจัดการเรียนรู้" : research ? "งานวิจัยในชั้นเรียน" : "แผนการจัดการเรียนรู้";
   const staff = w.staff as (StaffName & { position: string | null; academic_rank: string | null }) | null;
   const review = (w.review ?? {}) as Record<string, string>;
   const approved = w.status === "approved";
@@ -32,15 +33,20 @@ export default async function PrintWork({ params }: { params: Promise<{ id: stri
       <article className="bg-white p-[18mm] text-[15px] leading-relaxed text-black shadow print:p-0 print:shadow-none">
         <h1 className="mb-4 text-center text-2xl font-bold">บันทึกข้อความ</h1>
         <p><b>ส่วนราชการ</b> {school}</p>
-        <p><b>เรื่อง</b> {media ? `ขออนุมัติใช้สื่อการจัดการเรียนรู้ เรื่อง ${w.title}` : `ขออนุมัติใช้แผนการจัดการเรียนรู้ ภาคเรียนที่ ${w.term}/${w.year}`}</p>
+        <p><b>เรื่อง</b> {research ? `ขออนุมัติใช้งานวิจัยในชั้นเรียน เรื่อง ${w.title}` : media ? `ขออนุมัติใช้สื่อการจัดการเรียนรู้ เรื่อง ${w.title}` : `ขออนุมัติใช้แผนการจัดการเรียนรู้ ภาคเรียนที่ ${w.term}/${w.year}`}</p>
         <hr className="my-3 border-black" />
         <p className="mb-2"><b>เรียน</b> ผู้อำนวยการ{school}</p>
         <p className="mb-3 indent-12">
-          ด้วยข้าพเจ้า <b>{fullName(staff)}</b> ตำแหน่ง {[staff?.position, staff?.academic_rank].filter(Boolean).join(" ") || "ครู"} ได้จัดทำ{media ? `สื่อการจัดการเรียนรู้ เพื่อใช้ประกอบการจัดกิจกรรมการเรียนรู้ให้แก่นักเรียน ภาคเรียนที่ ${w.term}/${w.year} และเผยแพร่ในคลังสื่อการเรียนรู้ของโรงเรียน` : "แผนการจัดการเรียนรู้"} รายละเอียดดังนี้
+          ด้วยข้าพเจ้า <b>{fullName(staff)}</b> ตำแหน่ง {[staff?.position, staff?.academic_rank].filter(Boolean).join(" ") || "ครู"} ได้จัดทำ{research ? `รายงานการวิจัยในชั้นเรียน เพื่อแก้ปัญหาและพัฒนาผู้เรียน ภาคเรียนที่ ${w.term}/${w.year} และเผยแพร่ในคลังวิจัยของโรงเรียน` : media ? `สื่อการจัดการเรียนรู้ เพื่อใช้ประกอบการจัดกิจกรรมการเรียนรู้ให้แก่นักเรียน ภาคเรียนที่ ${w.term}/${w.year} และเผยแพร่ในคลังสื่อการเรียนรู้ของโรงเรียน` : "แผนการจัดการเรียนรู้"} รายละเอียดดังนี้
         </p>
         <div className="mb-3 flex flex-col [&>div+div]:border-t-0">
           <div className={row}><span>กลุ่มสาระการเรียนรู้</span><span>{w.learning_area ?? "-"}</span></div>
-          {media ? (
+          {research ? (
+            <>
+              <div className={row}><span>ชื่องานวิจัย</span><span>{w.title}</span></div>
+              <div className={row}><span>ประเภท / ระดับชั้น</span><span>{[w.media_type, w.grade_label].filter(Boolean).join(" / ") || "-"}</span></div>
+            </>
+          ) : media ? (
             <>
               <div className={row}><span>ชื่อสื่อ</span><span>{w.title}</span></div>
               <div className={row}><span>ประเภท / ระดับชั้น</span><span>{[w.media_type, w.grade_label].filter(Boolean).join(" / ") || "-"}</span></div>
@@ -67,7 +73,7 @@ export default async function PrintWork({ params }: { params: Promise<{ id: stri
         </div>
         <div className="ml-auto w-80 text-center">
           <p className="mb-1 text-left font-bold">คำสั่ง / ผลการพิจารณาของผู้อำนวยการสถานศึกษา</p>
-          <p className="mb-6 text-left">[{approved ? " ✓ " : "   "}] {media ? "อนุมัติให้ใช้และเผยแพร่ได้" : "อนุมัติให้ใช้สอนได้"} &nbsp; [{w.status === "returned" ? " ✓ " : "   "}] ไม่อนุมัติ ให้ปรับปรุงแก้ไข</p>
+          <p className="mb-6 text-left">[{approved ? " ✓ " : "   "}] {media || research ? "อนุมัติให้ใช้และเผยแพร่ได้" : "อนุมัติให้ใช้สอนได้"} &nbsp; [{w.status === "returned" ? " ✓ " : "   "}] ไม่อนุมัติ ให้ปรับปรุงแก้ไข</p>
           <div className="mb-1 border-b border-dotted border-black pt-6" />
           <p>({director || "................................................"})</p>
           <p>ผู้อำนวยการ{school}</p>

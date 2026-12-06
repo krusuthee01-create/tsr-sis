@@ -1,6 +1,6 @@
 // กล่อง "งานที่รอท่าน" บนหน้าแรกของ ผอ.: รวมแผนฯ/บันทึกหลังสอนรอตรวจ หนังสือรอพิจารณา และงานที่ครูติดปัญหา/เลยกำหนด
 import Link from "next/link";
-import { CaretRight, CheckCircle, ClipboardText, EnvelopeSimple, FileText, NotePencil, Warning } from "@phosphor-icons/react/dist/ssr";
+import { CaretRight, CheckCircle, ClipboardText, DownloadSimple, EnvelopeSimple, Exam, FileText, NotePencil, Warning } from "@phosphor-icons/react/dist/ssr";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card } from "@/components/ui";
 import { WORK_KINDS, type WorkKind } from "@/lib/work";
@@ -14,12 +14,13 @@ const waitedText = (d: number) => (d === 0 ? "ส่งวันนี้" : `�
 
 export async function DirectorInbox({ today }: { today: string }) {
   const sb = await supabaseServer();
-  const [{ data: work }, { data: books }, { data: tasks }] = await Promise.all([
+  const [{ data: work }, { data: books }, { data: tasks }, { data: reqs }] = await Promise.all([
     sb.from("work_submissions")
       .select("id, kind, title, submitted_at, staff:staff!work_submissions_staff_id_fkey(prefix, first_name, last_name)")
       .eq("status", "pending").order("submitted_at", { ascending: true }).limit(500),
     sb.rpc("saraban_list", { p_q: null, p_filter: "todo", p_offset: 0, p_year: null, p_month: null, p_category: null }),
     sb.from("task_assignees").select("status, tasks!inner(due_date, cancelled)").neq("status", "done").eq("tasks.cancelled", false),
+    sb.from("research_requests").select("created_at").eq("status", "pending").order("created_at").limit(200),
   ]);
 
   type W = { id: string; kind: WorkKind; title: string; submitted_at: string | null; staff: { prefix: string | null; first_name: string; last_name: string } | null };
@@ -44,6 +45,11 @@ export async function DirectorInbox({ today }: { today: string }) {
   // สื่อการเรียนรู้รอตรวจ: แสดงเมื่อมีเท่านั้น (ไม่ให้กล่องรก)
   const media = byKind("teaching_media");
   if (media.length) tiles.splice(2, 0, { href: "/work?t=queue&k=teaching_media", icon: FileText, label: "สื่อการเรียนรู้รอตรวจ", n: media.length, old: oldestDays(media[0]?.submitted_at) });
+  // งานวิจัยรอตรวจ / คำขอดาวน์โหลดไฟล์วิจัย: แสดงเมื่อมีเท่านั้น
+  const research = byKind("research");
+  if (research.length) tiles.splice(2, 0, { href: "/work?t=queue&k=research", icon: Exam, label: "งานวิจัยรอตรวจ", n: research.length, old: oldestDays(research[0]?.submitted_at) });
+  const reqRows = (reqs ?? []) as { created_at: string }[];
+  if (reqRows.length) tiles.push({ href: "/work/requests", icon: DownloadSimple, label: "คำขอดาวน์โหลดวิจัย", n: reqRows.length, old: oldestDays(reqRows[0]?.created_at) });
   const total = tiles.reduce((s, t) => s + t.n, 0);
 
   // รายการที่รอนานที่สุด (แผนฯ/บันทึก และหนังสือ) — หนังสือด่วนขึ้นก่อน
@@ -67,7 +73,7 @@ export async function DirectorInbox({ today }: { today: string }) {
         <p className="text-sm text-slate-600">{total ? `รวม ${total} รายการ` : "ไม่มีงานค้าง"}</p>
       </div>
 
-      <ul className={`grid grid-cols-2 gap-2 ${tiles.length > 4 ? "md:grid-cols-3 lg:grid-cols-5" : "md:grid-cols-4"}`}>
+      <ul className={`grid grid-cols-2 gap-2 ${tiles.length > 5 ? "md:grid-cols-3" : tiles.length > 4 ? "md:grid-cols-3 lg:grid-cols-5" : "md:grid-cols-4"}`}>
         {tiles.map((t) => {
           const Icon = t.icon;
           const hot = t.n > 0;

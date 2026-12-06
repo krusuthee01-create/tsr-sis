@@ -4,6 +4,7 @@ export const WORK_KINDS = {
   lesson_plan: { label: "แผนการจัดการเรียนรู้", short: "แผนฯ", unit: "แผน", color: "#1D4ED8" },
   post_teaching: { label: "บันทึกหลังสอน", short: "บันทึกฯ", unit: "ครั้ง", color: "#7C3AED" },
   teaching_media: { label: "สื่อการเรียนรู้", short: "สื่อฯ", unit: "ชิ้น", color: "#C2410C" },
+  research: { label: "งานวิจัยในชั้นเรียน", short: "วิจัย", unit: "เรื่อง", color: "#0F766E" },
 } as const;
 export type WorkKind = keyof typeof WORK_KINDS;
 export const isWorkKind = (v: unknown): v is WorkKind => typeof v === "string" && v in WORK_KINDS;
@@ -60,6 +61,11 @@ export const QUICK_TEXT: Record<WorkKind, { label: string; field: "strength" | "
     { label: "เห็นควรอนุมัติ", field: "suggestion", text: "เห็นควรอนุมัติให้ใช้เป็นสื่อประกอบการจัดการเรียนรู้ และเผยแพร่ในคลังสื่อการเรียนรู้ของโรงเรียน" },
     { label: "จุดเด่น: น่าสนใจ ใช้ง่าย", field: "strength", text: "สื่อมีความน่าสนใจ ใช้งานง่าย สอดคล้องกับเนื้อหาและวัยของผู้เรียน ส่งเสริมให้ผู้เรียนมีส่วนร่วม" },
     { label: "ควรพัฒนา: คำชี้แจงการใช้", field: "development", text: "ควรเพิ่มคำชี้แจงวิธีใช้สื่อและจุดประสงค์การเรียนรู้ให้ชัดเจน" },
+  ],
+  research: [
+    { label: "เห็นควรอนุมัติ เผยแพร่", field: "suggestion", text: "เห็นควรอนุมัติให้ใช้งานวิจัยในชั้นเรียน และเผยแพร่ในคลังวิจัยของโรงเรียน เพื่อเป็นแนวทางพัฒนาการจัดการเรียนรู้" },
+    { label: "จุดเด่น: แก้ปัญหาตรงจุด", field: "strength", text: "สภาพปัญหาชัดเจน วิธีการแก้ปัญหาสอดคล้องกับปัญหาของผู้เรียน และมีหลักฐานผลการพัฒนาที่ชัดเจน" },
+    { label: "ควรพัฒนา: การวิเคราะห์ผล", field: "development", text: "ควรนำเสนอการวิเคราะห์ข้อมูลและอภิปรายผลให้ชัดเจน พร้อมข้อเสนอแนะในการนำไปใช้" },
   ],
   post_teaching: [
     { label: "ทราบ/เห็นควรนำไปใช้", field: "suggestion", text: "ทราบ/เห็นควรนำไปใช้ในการจัดกิจกรรมการเรียนรู้ต่อไป" },
@@ -226,4 +232,57 @@ export function legacyMediaToImport(row: LegacyRow, staffId: string): LegacyMedi
     legacy_id: `media:${id}`, staff_id: staffId, year, term, title: title.slice(0, 300), learning_area: area,
     media_type: type, media_url: url.slice(0, 2000), views: Math.max(0, Math.round(Number(row.views) || 0)), submitted_at: submitted,
   };
+}
+
+// ---------------------------------------------------------------------
+// คลังวิจัยในชั้นเรียน (ระยะที่ 3 จาก GAS)
+// ---------------------------------------------------------------------
+
+/** ประเภทงานวิจัย (ชื่อเดียวกับระบบเดิม) */
+export const RESEARCH_TYPES = ["วิจัยหน้าเดียว", "วิจัย 5 บท"] as const;
+
+/** วัตถุประสงค์ของผู้ขอดาวน์โหลด */
+export const REQUEST_PURPOSES = ["ศึกษาค้นคว้า", "อ้างอิงในงานวิจัย/วิทยานิพนธ์", "พัฒนาการจัดการเรียนรู้", "ประกอบการประเมิน/นิเทศ", "อื่น ๆ"] as const;
+/** สถานะของผู้ขอ */
+export const REQUESTER_ROLES = ["ครู/บุคลากรทางการศึกษา", "ผู้บริหารสถานศึกษา", "ศึกษานิเทศก์", "นักศึกษา", "บุคคลทั่วไป"] as const;
+
+export type LegacyResearchItem = {
+  legacy_id: string; staff_id: string; year: number; term: number; title: string; learning_area: string | null; grade_label: string | null;
+  research_type: string | null; url: string | null; views: number; downloads: number; tags: string | null; submitted_at: string;
+};
+
+/** ระดับชั้นของงานวิจัยเดิม: "ประถมศึกษาปีที่ 1" → ป.1 · "ป.3./1" → ป.3/1 · "อ.2/2" คงเดิม */
+export function researchGrade(raw: unknown): string | null {
+  const s = str(raw).replace(/\s+/g, "");
+  if (!s) return null;
+  const m = s.match(/^(?:ป\.?|ประถมศึกษาปีที่)\.?([1-6])\.?(?:\/(\d))?$/) ?? null;
+  if (m) return `ป.${m[1]}${m[2] ? `/${m[2]}` : ""}`;
+  const k = s.match(/^(?:อ\.?|อนุบาล(?:ปีที่)?)\.?([1-3])\.?(?:\/(\d))?$/);
+  if (k) return `อ.${k[1]}${k[2] ? `/${k[2]}` : ""}`;
+  return s.slice(0, 30);
+}
+
+/** แถวจากชีต Research ของระบบคลังวิจัยเดิม [ID, Title, Author, Grade, LearningGroup, Type, PdfLink, Views, Downloads, Tags, Timestamp] */
+export function legacyResearchToImport(row: LegacyRow, staffId: string): LegacyResearchItem | null {
+  const id = str(row.ID), title = str(row.Title);
+  const submitted = legacyDate(row.Timestamp);
+  if (!id || !title || !submitted) return null;
+  const { year, term } = termOfDate(submitted);
+  const url = str(row.PdfLink).match(/https?:\/\/\S+/i)?.[0] ?? null;
+  const type = str(row.Type);
+  return {
+    legacy_id: `research:${id}`, staff_id: staffId, year, term, title: title.slice(0, 300), learning_area: normalizeArea(str(row.LearningGroup)),
+    grade_label: researchGrade(row.Grade), research_type: type || null, url: url ? url.slice(0, 2000) : null,
+    views: Math.max(0, Math.round(Number(row.Views) || 0)), downloads: Math.max(0, Math.round(Number(row.Downloads) || 0)),
+    tags: str(row.Tags).slice(0, 300) || null, submitted_at: submitted,
+  };
+}
+
+/** ลิงก์ดาวน์โหลดไฟล์ต้นฉบับของงานวิจัยเดิม (ไฟล์ใน Drive ที่แชร์ไว้ / Google Docs → PDF) — null = ไม่รู้จักลิงก์ */
+export function legacyDownloadUrl(url: string | null | undefined): string | null {
+  const u = url ?? "";
+  const doc = u.match(/^https:\/\/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([\w-]{10,})/);
+  if (doc) return `https://docs.google.com/${doc[1]}/d/${doc[2]}/export?format=pdf`;
+  const id = driveFileId(u);
+  return id ? `https://drive.google.com/uc?export=download&id=${id}` : null;
 }
