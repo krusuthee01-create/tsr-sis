@@ -52,6 +52,28 @@ button, a, input, select, textarea {
   touch-action: manipulation;
 }
 
+/* มือถือ: กันหน้าจอขยายเองและเลื่อนซ้าย-ขวา
+   - iOS ขยายหน้าจอเมื่อแตะช่องที่ตัวอักษรเล็กกว่า 16px (รวมช่องวันที่ที่ซ่อนไว้ใต้ ThaiDateInput และเมื่อเลือก A−)
+     กฎนี้อยู่นอก layer จึงชนะคลาส utility อย่าง text-sm
+   - ช่องวันที่/เวลาของ iOS มีความกว้างขั้นต่ำในตัว ทำให้ล้นกรอบในกริด 2 คอลัมน์ → บังคับให้หดตามกรอบได้ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea {
+    font-size: max(16px, 1rem);
+  }
+}
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input::-webkit-date-and-time-value { text-align: left; }
+/* กล่องโต้ตอบไม่กว้างเกินจอ และไม่เลื่อนแนวนอน */
+dialog { max-width: calc(100vw - 1rem); overflow-x: hidden; }
+dialog * { min-width: 0; }
+/* ตาข่ายนิรภัย: หน้าทั้งหน้าไม่เลื่อนแนวนอน (ตารางกว้างยังเลื่อนได้ใน .table-wrap) */
+html, body { overflow-x: clip; }
+
 /* ชิ้นส่วนมาตรฐาน — อยู่ใน layer components เพื่อให้คลาส utility (เช่น w-24) กำหนดทับได้ */
 @layer components {
 /* ช่องกรอกข้อมูลมาตรฐาน */

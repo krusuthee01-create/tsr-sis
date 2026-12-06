@@ -52,7 +52,7 @@ export function Field({ label, hint, error, htmlFor, children, required }: {
   label: string; hint?: ReactNode; error?: string | null; htmlFor: string; children: ReactNode; required?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={htmlFor} className="text-sm font-semibold">
         {label}{required && <span className="text-red-600"> *</span>}
       </label>
