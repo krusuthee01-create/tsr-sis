@@ -136,10 +136,32 @@ export function Stepper({ steps, current }: { steps: string[]; current: number }
   );
 }
 
-/** แถบเลือกแบบปุ่ม (แท็บ) ที่ใช้ลิงก์ เพื่อให้ย้อนกลับด้วยปุ่ม back ได้ */
-export function LinkTabs({ tabs, current }: { tabs: { id: string; label: string; href: string }[]; current: string }) {
+/**
+ * แถบเลือกแบบปุ่มที่ใช้ลิงก์ (ย้อนกลับด้วยปุ่ม back ได้)
+ * variant "tabs" = เลือกหน้า (แคปซูลน้ำเงินเข้ม) · "filter" = ตัวกรองย่อยภายในหน้า (แถบเทาอ่อน ปุ่มที่เลือกเป็นสีขาว) ให้แยกออกจากแถบเลือกหน้าได้ทันที
+ */
+export function LinkTabs({ tabs, current, variant = "tabs", label }: {
+  tabs: { id: string; label: string; href: string }[];
+  current: string;
+  variant?: "tabs" | "filter";
+  label?: string;
+}) {
+  if (variant === "filter") {
+    return (
+      <nav className="no-print flex max-w-full overflow-x-auto" aria-label={label ?? "ตัวกรอง"}>
+        <div className="flex shrink-0 gap-1 rounded-xl bg-slate-200/70 p-1">
+          {tabs.map((t) => (
+            <Link key={t.id} href={t.href} aria-current={t.id === current ? "true" : undefined}
+              className={`flex min-h-10 shrink-0 items-center rounded-lg px-3.5 text-sm font-semibold ${t.id === current ? "bg-white text-navy-800 shadow-sm" : "text-slate-600 hover:bg-white/60 hover:text-slate-900"}`}>
+              {t.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
+    );
+  }
   return (
-    <nav className="no-print -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="หมวด">
+    <nav className="no-print -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label={label ?? "หมวด"}>
       {tabs.map((t) => (
         <Link key={t.id} href={t.href} aria-current={t.id === current ? "page" : undefined}
           className={`flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold ${t.id === current ? "bg-navy-700 text-white" : "border-[1.5px] border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>

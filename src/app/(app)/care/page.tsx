@@ -138,8 +138,7 @@ async function Assess({ classroomId, year, term }: { classroomId: number; year: 
     <Card className="p-0 md:p-0">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <p className="flex-1 font-semibold">ภาคเรียนที่ {term} · SDQ ฉบับครู {students.filter((s) => get(s.student_id, "teacher")).length}/{students.length} คน</p>
-        <Link href={`/care?tab=assess&c=${classroomId}&t=1`} className={`rounded-full px-3 py-1.5 text-sm font-bold ${term === 1 ? "bg-pink-600 text-white" : "bg-slate-100"}`}>ภาค 1</Link>
-        <Link href={`/care?tab=assess&c=${classroomId}&t=2`} className={`rounded-full px-3 py-1.5 text-sm font-bold ${term === 2 ? "bg-pink-600 text-white" : "bg-slate-100"}`}>ภาค 2</Link>
+        <LinkTabs variant="filter" label="ภาคเรียน" current={String(term)} tabs={[1, 2].map((n) => ({ id: String(n), label: `ภาค ${n}`, href: `/care?tab=assess&c=${classroomId}&t=${n}` }))} />
       </div>
       <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
         <table className="data-table">

@@ -145,7 +145,7 @@ async function Queue({ sb, kind }: { sb: SB; kind?: string }) {
   const n = (x: WorkKind) => all.filter((r) => r.kind === x).length;
   return (
     <>
-      <LinkTabs current={k ?? "all"} tabs={[
+      <LinkTabs variant="filter" label="ประเภทงาน" current={k ?? "all"} tabs={[
         { id: "all", label: `ทั้งหมด (${all.length})`, href: "/work?t=queue" },
         { id: "lesson_plan", label: `แผนฯ (${n("lesson_plan")})`, href: "/work?t=queue&k=lesson_plan" },
         { id: "post_teaching", label: `บันทึกฯ (${n("post_teaching")})`, href: "/work?t=queue&k=post_teaching" },
@@ -174,7 +174,7 @@ async function Archive({ sb, sp, terms, selected, reviewer }: { sb: SB; sp: SP; 
     ...rows.map((r) => [bkkDate(r.submitted_at), fullName(r.staff), r.learning_area, r.grade_label, r.subject_code, r.title, WORK_STATUS[r.status].label, bkkDate(r.reviewed_at)])];
   return (
     <>
-      <LinkTabs current={k} tabs={(Object.keys(WORK_KINDS) as WorkKind[]).map((x) => ({ id: x, label: WORK_KINDS[x].label, href: `/work?t=all&k=${x}&p=${selected.key}` }))} />
+      <LinkTabs variant="filter" label="ประเภทงาน" current={k} tabs={(Object.keys(WORK_KINDS) as WorkKind[]).map((x) => ({ id: x, label: WORK_KINDS[x].label, href: `/work?t=all&k=${x}&p=${selected.key}` }))} />
       <Card>
         <form className="grid grid-cols-2 gap-2 md:grid-cols-6" action={withBase("/work")}>
           <input type="hidden" name="t" value="all" /><input type="hidden" name="k" value={k} />

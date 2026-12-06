@@ -2,7 +2,7 @@ import Link from "next/link";
 import { UploadSimple, ArrowFatLinesUp, MagnifyingGlass, CaretRight, ListNumbers } from "@phosphor-icons/react/dist/ssr";
 import { can, getProfile, getSettings, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
-import { Badge, Card, EmptyState, LinkButton } from "@/components/ui";
+import { Badge, Card, EmptyState, LinkButton, LinkTabs } from "@/components/ui";
 import { ExportButton } from "@/components/export-button";
 import { classroomName, fullName, gradeSort, STUDENT_STATUSES } from "@/lib/domain";
 import { withBase } from "@/lib/base-path";
@@ -83,11 +83,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         )}
         <div className="flex flex-wrap items-center gap-2">
           {(years ?? []).length > 1 && (
-            <div className="flex gap-1">
-              {(years ?? []).map((y) => (
-                <Link key={y.year} href={`/students?y=${y.year}`} className={`rounded-full px-3 py-1.5 text-sm font-bold ${y.year === year ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-700"}`}>{y.year}</Link>
-              ))}
-            </div>
+            <LinkTabs variant="filter" label="ปีการศึกษา" current={String(year)} tabs={(years ?? []).map((y) => ({ id: String(y.year), label: `ปี ${y.year}`, href: `/students?y=${y.year}` }))} />
           )}
         </div>
         {!q && (

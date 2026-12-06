@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { can, getProfile, getSettings, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
-import { Card, EmptyState, LinkButton } from "@/components/ui";
+import { Card, EmptyState, LinkButton, LinkTabs } from "@/components/ui";
 import { classroomName, gradeSort } from "@/lib/domain";
 import { AddClassroom, HomeroomEditor, RosterManager } from "./classroom-tools";
 
@@ -40,8 +40,8 @@ export default async function ClassroomsPage({ searchParams }: { searchParams: P
       <PageHeader title="ห้องเรียนและครูที่ปรึกษา" module="registry" help="classrooms" subtitle={`ปีการศึกษา ${year || "-"}`}
         actions={<AddClassroom year={year} />} />
       {(years ?? []).length > 1 && (
-        <div className="mb-3 flex gap-1">
-          {(years ?? []).map((y) => <Link key={y.year} href={`/classrooms?y=${y.year}`} className={`rounded-full px-3 py-1.5 text-sm font-bold ${y.year === year ? "bg-sky-600 text-white" : "bg-white text-slate-700"}`}>{y.year}</Link>)}
+        <div className="mb-3">
+          <LinkTabs variant="filter" label="ปีการศึกษา" current={String(year)} tabs={(years ?? []).map((y) => ({ id: String(y.year), label: `ปี ${y.year}`, href: `/classrooms?y=${y.year}` }))} />
         </div>
       )}
       {!classrooms.length ? (
