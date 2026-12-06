@@ -49,7 +49,7 @@ export default async function ClassroomsPage({ searchParams }: { searchParams: P
           นำเข้ารายชื่อจาก DMC ระบบจะสร้างห้องให้อัตโนมัติ หรือกด &ldquo;เพิ่มห้อง&rdquo;
         </EmptyState>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <Card className="p-2 md:p-2">
             <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1">
               {classrooms.map((c) => {

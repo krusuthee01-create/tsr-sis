@@ -51,7 +51,7 @@ export function BookView({ detail, me, staff, presets, schoolName, canAttach }: 
             {isOffice && <OfficeMenu bookId={book.id} receiveNo={book.receive_no} />}
           </div>
           <h2 className="text-lg font-semibold leading-snug">{book.subject}</h2>
-          <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 text-[0.9375rem]">
+          <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-[0.9375rem] [&_dd]:break-words">
             <dt className="text-muted">ชนิด</dt><dd>{DOC_TYPE_LABEL[book.doc_type] ?? DOC_TYPE_LABEL.external}</dd>
             <dt className="text-muted">เลขที่หนังสือ</dt><dd>{book.doc_no || "-"}{book.doc_date ? ` ลว. ${formatThaiDate(book.doc_date)}` : ""}</dd>
             <dt className="text-muted">จาก</dt><dd>{book.from_org}</dd>
