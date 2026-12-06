@@ -3,6 +3,7 @@
 export const WORK_KINDS = {
   lesson_plan: { label: "แผนการจัดการเรียนรู้", short: "แผนฯ", unit: "แผน", color: "#1D4ED8" },
   post_teaching: { label: "บันทึกหลังสอน", short: "บันทึกฯ", unit: "ครั้ง", color: "#7C3AED" },
+  teaching_media: { label: "สื่อการเรียนรู้", short: "สื่อฯ", unit: "ชิ้น", color: "#C2410C" },
 } as const;
 export type WorkKind = keyof typeof WORK_KINDS;
 export const isWorkKind = (v: unknown): v is WorkKind => typeof v === "string" && v in WORK_KINDS;
@@ -23,7 +24,7 @@ export const LEARNING_AREAS = [
 
 const AREA_ALIAS: Record<string, string> = {
   "วิทยาศาสตร์": "วิทยาศาสตร์และเทคโนโลยี", "คอมพิวเตอร์": "วิทยาศาสตร์และเทคโนโลยี", "เทคโนโลยี": "วิทยาศาสตร์และเทคโนโลยี",
-  "สังคมศึกษา ศาสนาและวัฒนธรรม": "สังคมศึกษา ศาสนา และวัฒนธรรม", "สังคมศึกษา": "สังคมศึกษา ศาสนา และวัฒนธรรม",
+  "สังคมศึกษา ศาสนาและวัฒนธรรม": "สังคมศึกษา ศาสนา และวัฒนธรรม", "สังคมศึกษา": "สังคมศึกษา ศาสนา และวัฒนธรรม", "สังคมศึกษาฯ": "สังคมศึกษา ศาสนา และวัฒนธรรม",
   "ภาษาอังกฤษ": "ภาษาต่างประเทศ", "ภาษาจีน": "ภาษาต่างประเทศ", "อนุบาล": "ปฐมวัย",
 };
 
@@ -54,6 +55,11 @@ export const QUICK_TEXT: Record<WorkKind, { label: string; field: "strength" | "
     { label: "ข้อเสนอแนะมาตรฐาน", field: "suggestion", text: "เห็นควรอนุมัติให้ใช้ในการจัดกิจกรรมการเรียนการสอนได้ โดยเน้นการจัดกระบวนการเรียนรู้เชิงรุก (Active Learning) ที่ให้ผู้เรียนได้ปฏิบัติจริง" },
     { label: "จุดเด่น: กิจกรรมหลากหลาย", field: "strength", text: "กิจกรรมการเรียนรู้หลากหลาย สอดคล้องกับจุดประสงค์การเรียนรู้ ผู้เรียนได้ลงมือปฏิบัติจริง" },
     { label: "ควรพัฒนา: การวัดประเมินผล", field: "development", text: "ควรระบุเครื่องมือและเกณฑ์การวัดและประเมินผลให้ชัดเจน สอดคล้องกับจุดประสงค์การเรียนรู้" },
+  ],
+  teaching_media: [
+    { label: "เห็นควรอนุมัติ", field: "suggestion", text: "เห็นควรอนุมัติให้ใช้เป็นสื่อประกอบการจัดการเรียนรู้ และเผยแพร่ในคลังสื่อการเรียนรู้ของโรงเรียน" },
+    { label: "จุดเด่น: น่าสนใจ ใช้ง่าย", field: "strength", text: "สื่อมีความน่าสนใจ ใช้งานง่าย สอดคล้องกับเนื้อหาและวัยของผู้เรียน ส่งเสริมให้ผู้เรียนมีส่วนร่วม" },
+    { label: "ควรพัฒนา: คำชี้แจงการใช้", field: "development", text: "ควรเพิ่มคำชี้แจงวิธีใช้สื่อและจุดประสงค์การเรียนรู้ให้ชัดเจน" },
   ],
   post_teaching: [
     { label: "ทราบ/เห็นควรนำไปใช้", field: "suggestion", text: "ทราบ/เห็นควรนำไปใช้ในการจัดกิจกรรมการเรียนรู้ต่อไป" },
@@ -166,4 +172,58 @@ export function workFolderSteps(year: number, term: number, kind: WorkKind, staf
     { path: `work/${year}-${term}/${kind}`, name: WORK_KINDS[kind].label },
     { path: `work/${year}-${term}/${kind}/${staffId.toLowerCase()}`, name: name.slice(0, 120) },
   ];
+}
+
+// ---------------------------------------------------------------------
+// คลังสื่อการเรียนรู้ (ระยะที่ 2 จาก GAS)
+// ---------------------------------------------------------------------
+
+/** ประเภทสื่อ (ชื่อเดียวกับระบบเดิม) */
+export const MEDIA_TYPES = ["เกม/สื่ออินเตอร์แอคทีฟ", "วิดีโอ", "YouTube", "PDF", "ใบงาน/ใบความรู้", "งานนำเสนอ", "รูปภาพ/อินโฟกราฟิก", "อื่นๆ"] as const;
+
+/** รหัสคลิป YouTube จากลิงก์ (watch / youtu.be / shorts / embed) */
+export function youtubeId(url: string | null | undefined): string | null {
+  return (url ?? "").match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i)?.[1] ?? null;
+}
+
+/** รหัสไฟล์ Google Drive จากลิงก์ (ไฟล์ที่แชร์ไว้ — ใช้ทำภาพตัวอย่าง) */
+export function driveFileId(url: string | null | undefined): string | null {
+  const u = url ?? "";
+  if (!/^https:\/\/(drive|docs)\.google\.com\//.test(u)) return null;
+  return u.match(/\/(?:file|document|presentation|spreadsheets)\/d\/([\w-]{10,})/)?.[1] ?? u.match(/[?&]id=([\w-]{10,})/)?.[1] ?? null;
+}
+
+/** ภาพตัวอย่างของสื่อจากลิงก์ (YouTube / Google Drive) — null = ใช้กราฟิกตามกลุ่มสาระ */
+export function mediaThumb(url: string | null | undefined): string | null {
+  const yt = youtubeId(url);
+  if (yt) return `https://img.youtube.com/vi/${yt}/hqdefault.jpg`;
+  const d = driveFileId(url);
+  return d ? `https://drive.google.com/thumbnail?id=${d}&sz=w600` : null;
+}
+
+/** ภาคเรียนจากวันที่ (ข้อมูลเก่าไม่มีภาคเรียน): พ.ค.–ต.ค. = ภาค 1 · พ.ย.–มี.ค. = ภาค 2 ของปีการศึกษาก่อนหน้าเมื่อเป็น ม.ค.–เม.ย. */
+export function termOfDate(iso: string): { year: number; term: 1 | 2 } {
+  const y = Number(iso.slice(0, 4)) + 543, m = Number(iso.slice(5, 7));
+  if (m >= 5 && m <= 10) return { year: y, term: 1 };
+  return m >= 11 ? { year: y, term: 2 } : { year: y - 1, term: 2 };
+}
+
+export type LegacyMediaItem = {
+  legacy_id: string; staff_id: string; year: number; term: number; title: string; learning_area: string | null;
+  media_type: string | null; media_url: string; views: number; submitted_at: string;
+};
+
+/** แถวจากชีต Media ของระบบคลังสื่อเดิม [id, title, category, type, link, creator, views, date] — คืน null เมื่อไม่สมบูรณ์ */
+export function legacyMediaToImport(row: LegacyRow, staffId: string): LegacyMediaItem | null {
+  const id = str(row.id), title = str(row.title);
+  const url = str(row.link).match(/https?:\/\/\S+/i)?.[0] ?? "";
+  const submitted = legacyDate(row.date);
+  if (!id || !title || !url || !submitted) return null;
+  const { year, term } = termOfDate(submitted);
+  const area = normalizeArea(str(row.category));
+  const type = str(row.type) || null;
+  return {
+    legacy_id: `media:${id}`, staff_id: staffId, year, term, title: title.slice(0, 300), learning_area: area,
+    media_type: type, media_url: url.slice(0, 2000), views: Math.max(0, Math.round(Number(row.views) || 0)), submitted_at: submitted,
+  };
 }

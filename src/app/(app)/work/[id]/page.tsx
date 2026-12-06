@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, SectionTitle } from "@/components/ui";
 import { formatThaiDateTime } from "@/lib/thai-date";
 import { withBase } from "@/lib/base-path";
-import { WORK_KINDS, isWorkKind, type WorkKind, type WorkStatus } from "@/lib/work";
+import { WORK_KINDS, isWorkKind, youtubeId, type WorkKind, type WorkStatus } from "@/lib/work";
 import { canReviewWork, fullName, type StaffName } from "../data";
 import { StatusBadge } from "../status-badge";
 import { OwnerActions, RemoveFileButton, ReviewPanel } from "./work-actions";
@@ -47,23 +47,27 @@ export default async function WorkDetail({ params, searchParams }: { params: Pro
   const review = (w.review ?? {}) as Record<string, string>;
   const first = fl.find((f) => f.drive_file_id && /\.pdf$/i.test(f.name)) ?? fl.find((f) => f.drive_file_id && /\.(png|jpe?g)$/i.test(f.name));
   const legacy = !first ? legacyPreview(fl.find((f) => f.external_url)?.external_url ?? null) : null;
-  const previewSrc = first ? withBase(`/work/api/file/${first.id}`) : legacy;
+  const media = kind === "teaching_media";
+  const mediaUrl = (w.media_url as string | null) ?? null;
+  const yt = youtubeId(mediaUrl);
+  const previewSrc = first ? withBase(`/work/api/file/${first.id}`) : legacy ?? (yt ? `https://www.youtube-nocookie.com/embed/${yt}` : legacyPreview(mediaUrl));
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
       <PageHeader title={k.label} module="work" back="/work" help="work" subtitle={`${fullName(staff)} · ภาคเรียนที่ ${w.term}/${w.year}`}
-        actions={w.kind === "lesson_plan" && status !== "draft" ? (
+        actions={(w.kind === "lesson_plan" || media) && status !== "draft" ? (
           <Link href={`/work/${id}/print`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white/20 px-3 font-bold hover:bg-white/30"><Printer size={20} /> พิมพ์บันทึกข้อความ</Link>
         ) : undefined} />
       {sp.sent && status === "pending" && <p className="rounded-xl bg-green-50 p-3 font-semibold text-green-800" role="status">ส่งงานเรียบร้อยแล้ว ผู้บริหารได้รับแจ้งเตือนแล้ว</p>}
-      {status === "draft" && owner && <p className="rounded-xl bg-amber-50 p-3 font-semibold text-amber-900" role="status">งานนี้ยังไม่ได้ส่ง — แนบไฟล์อย่างน้อย 1 ไฟล์ ระบบจะส่งให้ผู้บริหารตรวจทันที</p>}
-      {status === "returned" && owner && <p className="rounded-xl bg-red-50 p-3 font-semibold text-red-800" role="status">ผู้บริหารส่งคืนให้แก้ไข — อ่านข้อเสนอแนะด้านล่าง แล้วแนบไฟล์ที่แก้ไขแล้ว ระบบจะส่งให้ตรวจอีกครั้ง</p>}
+      {status === "draft" && owner && <p className="rounded-xl bg-amber-50 p-3 font-semibold text-amber-900" role="status">งานนี้ยังไม่ได้ส่ง — {media ? "ใส่ลิงก์สื่อ (แก้ไขรายละเอียด) หรือแนบไฟล์" : "แนบไฟล์อย่างน้อย 1 ไฟล์"} ระบบจะส่งให้ผู้บริหารตรวจทันที</p>}
+      {media && status === "approved" && <p className="rounded-xl bg-green-50 p-3 font-semibold text-green-800" role="status">สื่อนี้อยู่ในคลังสื่อการเรียนรู้ของโรงเรียนแล้ว · <Link href="/library" className="underline">เปิดคลังสื่อ</Link> (เปิดชม {Number(w.views ?? 0)} ครั้ง)</p>}
+      {status === "returned" && owner && <p className="rounded-xl bg-red-50 p-3 font-semibold text-red-800" role="status">ผู้บริหารส่งคืนให้แก้ไข — อ่านข้อเสนอแนะด้านล่าง แล้ว{media ? "แก้ไขรายละเอียด/ลิงก์ หรือ" : ""}แนบไฟล์ที่แก้ไขแล้ว ระบบจะส่งให้ตรวจอีกครั้ง</p>}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex flex-col gap-4">
           {previewSrc && (
             <Card className="overflow-hidden p-0 md:p-0">
-              <iframe src={previewSrc} title="ตัวอย่างเอกสาร" className="h-[70vh] w-full bg-slate-100" />
+              <iframe src={previewSrc} title="ตัวอย่างเอกสาร" className={`${yt && !first ? "aspect-video" : "h-[70vh]"} w-full bg-slate-100`} allowFullScreen />
             </Card>
           )}
           <Card>
@@ -80,7 +84,7 @@ export default async function WorkDetail({ params, searchParams }: { params: Pro
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-muted">ยังไม่มีไฟล์</p>}
+            ) : <p className="text-muted">{mediaUrl ? "สื่อนี้เป็นลิงก์ ไม่มีไฟล์แนบ" : "ยังไม่มีไฟล์"}</p>}
             {owner && status !== "approved" && <OwnerActions id={id} status={status} />}
           </Card>
         </div>
@@ -91,8 +95,24 @@ export default async function WorkDetail({ params, searchParams }: { params: Pro
             <Info label="ครูผู้สอน" value={fullName(staff)} />
             <Info label="ตำแหน่ง" value={[staff?.position, staff?.academic_rank].filter(Boolean).join(" ") || "-"} />
             <Info label="กลุ่มสาระ" value={w.learning_area ?? "-"} />
-            <Info label="รหัสวิชา / ชั้น" value={[w.subject_code, w.grade_label].filter(Boolean).join(" · ") || "-"} />
-            <Info label="รายวิชา / หน่วย" value={w.title} />
+            {media ? (
+              <>
+                <Info label="ระดับชั้น" value={w.grade_label ?? "-"} />
+                <Info label="ชื่อสื่อ" value={w.title} />
+                <Info label="ประเภทสื่อ" value={(w.media_type as string | null) ?? "-"} />
+                {mediaUrl && (
+                  <div className="flex flex-col">
+                    <span className="text-sm text-muted">ลิงก์สื่อ</span>
+                    <a href={mediaUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 break-all font-semibold text-navy-700 hover:underline">{mediaUrl} <ArrowSquareOut size={16} className="shrink-0" /></a>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <Info label="รหัสวิชา / ชั้น" value={[w.subject_code, w.grade_label].filter(Boolean).join(" · ") || "-"} />
+                <Info label="รายวิชา / หน่วย" value={w.title} />
+              </>
+            )}
             {w.note && <Info label="หมายเหตุจากครู" value={w.note} />}
             <Info label="วันที่ส่ง" value={w.submitted_at ? formatThaiDateTime(w.submitted_at) : "-"} />
             {owner && status !== "approved" && (

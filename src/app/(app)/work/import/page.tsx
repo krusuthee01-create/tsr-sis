@@ -15,7 +15,7 @@ export default async function ImportPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <PageHeader title="นำเข้าข้อมูลจากระบบเดิม" module="work" back="/work?t=stats" help="work"
-        subtitle="ย้ายแผนการสอนและบันทึกหลังสอนจาก Google Sheet ของระบบ GAS เดิม" />
+        subtitle="ย้ายแผนการสอน บันทึกหลังสอน และคลังสื่อจาก Google Sheet ของระบบ GAS เดิม" />
       <ImportView staff={staff} />
     </div>
   );

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UploadSimple, X } from "@phosphor-icons/react";
 import { Button, Card, Field } from "@/components/ui";
-import { LEARNING_AREAS, WORK_KINDS, gradeLabelOf, type WorkKind } from "@/lib/work";
+import { LEARNING_AREAS, MEDIA_TYPES, WORK_KINDS, gradeLabelOf, type WorkKind } from "@/lib/work";
 import { saveWork, type WorkInput } from "./actions";
 import { WORK_ACCEPT, checkWorkFile, uploadWorkFile } from "./upload";
 
@@ -23,6 +23,7 @@ export function WorkForm({ id, kind, initial, terms, subjects }: {
   const set = (p: Partial<WorkInput>) => setF((x) => ({ ...x, ...p }));
   const autoGrade = useMemo(() => gradeLabelOf(f.title, f.subject_code), [f.title, f.subject_code]);
   const k = WORK_KINDS[kind];
+  const media = kind === "teaching_media";
   const input = "field-input w-full";
 
   function pickSubject(code: string) {
@@ -41,8 +42,13 @@ export function WorkForm({ id, kind, initial, terms, subjects }: {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!f.title.trim()) return setError("กรุณาระบุรายวิชา/หน่วยการเรียนรู้");
-    if (!id && !files.length) return setError("กรุณาแนบไฟล์อย่างน้อย 1 ไฟล์");
+    if (!f.title.trim()) return setError(media ? "กรุณาระบุชื่อสื่อ" : "กรุณาระบุรายวิชา/หน่วยการเรียนรู้");
+    const url = (f.media_url ?? "").trim();
+    if (media) {
+      if (!f.learning_area) return setError("กรุณาเลือกกลุ่มสาระการเรียนรู้");
+      if (url && !/^https?:\/\/\S+$/i.test(url)) return setError("ลิงก์สื่อต้องขึ้นต้นด้วย https:// (คัดลอกจากแถบที่อยู่ของเว็บสื่อ)");
+      if (!id && !url && !files.length) return setError("กรุณาใส่ลิงก์สื่อ หรือแนบไฟล์สื่ออย่างน้อย 1 ไฟล์");
+    } else if (!id && !files.length) return setError("กรุณาแนบไฟล์อย่างน้อย 1 ไฟล์");
     setError(null);
     setBusy("กำลังบันทึก…");
     const res = await saveWork(id, { ...f, kind, grade_label: f.grade_label || autoGrade || "" });
@@ -59,7 +65,7 @@ export function WorkForm({ id, kind, initial, terms, subjects }: {
       setTimeout(() => router.push(`/work/${res.id}`), 2500);
       return;
     }
-    router.push(`/work/${res.id}?sent=1`);
+    router.push(id && !files.length && res.status !== "pending" ? `/work/${res.id}` : `/work/${res.id}?sent=1`);
     router.refresh();
   }
 
@@ -72,16 +78,25 @@ export function WorkForm({ id, kind, initial, terms, subjects }: {
               {terms.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
             </select>
           </Field>
-          <Field label="กลุ่มสาระการเรียนรู้" htmlFor="w-area">
+          <Field label="กลุ่มสาระการเรียนรู้" htmlFor="w-area" required={media}>
             <select id="w-area" className={input} value={f.learning_area} onChange={(e) => set({ learning_area: e.target.value })}>
               <option value="">— เลือก —</option>
               {LEARNING_AREAS.map((a) => <option key={a}>{a}</option>)}
             </select>
           </Field>
+          {media ? (
+            <Field label="ประเภทสื่อ" htmlFor="w-mtype">
+              <select id="w-mtype" className={input} value={f.media_type ?? ""} onChange={(e) => set({ media_type: e.target.value })}>
+                <option value="">— เลือก —</option>
+                {MEDIA_TYPES.map((t) => <option key={t}>{t}</option>)}
+              </select>
+            </Field>
+          ) : (
           <Field label="รหัสวิชา" htmlFor="w-code" hint={subjects.length ? "เลือกจากรายวิชาที่ท่านสอน หรือพิมพ์เอง" : "เช่น ค16101 (ปฐมวัยไม่ต้องกรอก)"}>
             <input id="w-code" className={input} list="w-subjects" value={f.subject_code} onChange={(e) => pickSubject(e.target.value)} maxLength={30} />
             <datalist id="w-subjects">{subjects.map((s) => <option key={s.code} value={s.code}>{s.name}{s.grade ? ` (${s.grade})` : ""}</option>)}</datalist>
           </Field>
+          )}
           <Field label="ระดับชั้น" htmlFor="w-grade" hint={!f.grade_label && autoGrade ? `ระบบอ่านได้ว่า ${autoGrade}` : undefined}>
             <select id="w-grade" className={input} value={f.grade_label} onChange={(e) => set({ grade_label: e.target.value })}>
               <option value="">{autoGrade ? `อัตโนมัติ (${autoGrade})` : "— เลือก —"}</option>
@@ -89,10 +104,15 @@ export function WorkForm({ id, kind, initial, terms, subjects }: {
             </select>
           </Field>
         </div>
-        <Field label={kind === "lesson_plan" ? "รายวิชา / หน่วยการเรียนรู้ / แผนที่" : "รายวิชา / สัปดาห์ / แผนที่"} htmlFor="w-title" required
-          hint={kind === "lesson_plan" ? "เช่น แผนที่ 1 หน่วยเศษส่วน" : "เช่น บันทึกหลังสอน สัปดาห์ที่ 3 (แผนที่ 5–6)"}>
+        <Field label={media ? "ชื่อสื่อ" : kind === "lesson_plan" ? "รายวิชา / หน่วยการเรียนรู้ / แผนที่" : "รายวิชา / สัปดาห์ / แผนที่"} htmlFor="w-title" required
+          hint={media ? "เช่น เกมจับคู่คำศัพท์ ป.1 — ชื่อนี้แสดงในคลังสื่อของโรงเรียน" : kind === "lesson_plan" ? "เช่น แผนที่ 1 หน่วยเศษส่วน" : "เช่น บันทึกหลังสอน สัปดาห์ที่ 3 (แผนที่ 5–6)"}>
           <input id="w-title" className={input} value={f.title} onChange={(e) => set({ title: e.target.value })} maxLength={300} required />
         </Field>
+        {media && (
+          <Field label="ลิงก์สื่อ" htmlFor="w-url" hint="เกม เว็บไซต์ YouTube Canva Wordwall หรือไฟล์ใน Google Drive ที่แชร์ให้ทุกคนดูได้ · ถ้าสื่อเป็นไฟล์ ให้แนบไฟล์ด้านล่างแทน">
+            <input id="w-url" type="text" inputMode="url" autoComplete="off" spellCheck={false} className={input} value={f.media_url ?? ""} onChange={(e) => set({ media_url: e.target.value })} placeholder="https://" maxLength={2000} />
+          </Field>
+        )}
         <Field label="หมายเหตุถึงผู้บริหาร (ถ้ามี)" htmlFor="w-note">
           <textarea id="w-note" className={input} rows={2} value={f.note} onChange={(e) => set({ note: e.target.value })} maxLength={1000} />
         </Field>
@@ -100,7 +120,7 @@ export function WorkForm({ id, kind, initial, terms, subjects }: {
 
       {!id && (
         <Card className="flex flex-col gap-3">
-          <p className="font-semibold">ไฟล์{k.label} <span className="text-red-600">*</span></p>
+          <p className="font-semibold">ไฟล์{k.label} {media ? <span className="font-normal text-muted">(ไม่ต้องแนบถ้าใส่ลิงก์แล้ว)</span> : <span className="text-red-600">*</span>}</p>
           <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50 p-4 text-center hover:bg-sky-100">
             <UploadSimple size={28} className="text-navy-700" />
             <span className="font-semibold text-navy-700">เลือกไฟล์</span>

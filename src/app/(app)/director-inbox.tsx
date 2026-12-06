@@ -41,6 +41,9 @@ export async function DirectorInbox({ today }: { today: string }) {
     { href: "/saraban?f=todo", icon: EnvelopeSimple, label: "หนังสือรอพิจารณา", n: bookTotal, old: oldestDays(bookRows.reduce<string | null>((m, b) => (!m || b.received_at < m ? b.received_at : m), null)) },
     { href: "/tasks", icon: ClipboardText, label: "งานติดปัญหา / เลยกำหนด", n: late + blocked, old: null },
   ];
+  // สื่อการเรียนรู้รอตรวจ: แสดงเมื่อมีเท่านั้น (ไม่ให้กล่องรก)
+  const media = byKind("teaching_media");
+  if (media.length) tiles.splice(2, 0, { href: "/work?t=queue&k=teaching_media", icon: FileText, label: "สื่อการเรียนรู้รอตรวจ", n: media.length, old: oldestDays(media[0]?.submitted_at) });
   const total = tiles.reduce((s, t) => s + t.n, 0);
 
   // รายการที่รอนานที่สุด (แผนฯ/บันทึก และหนังสือ) — หนังสือด่วนขึ้นก่อน
@@ -64,7 +67,7 @@ export async function DirectorInbox({ today }: { today: string }) {
         <p className="text-sm text-slate-600">{total ? `รวม ${total} รายการ` : "ไม่มีงานค้าง"}</p>
       </div>
 
-      <ul className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <ul className={`grid grid-cols-2 gap-2 ${tiles.length > 4 ? "md:grid-cols-3 lg:grid-cols-5" : "md:grid-cols-4"}`}>
         {tiles.map((t) => {
           const Icon = t.icon;
           const hot = t.n > 0;

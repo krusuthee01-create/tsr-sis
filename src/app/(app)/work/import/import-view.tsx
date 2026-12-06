@@ -4,11 +4,13 @@ import { useMemo, useState } from "react";
 import { FileXls } from "@phosphor-icons/react";
 import { Button, Card, SectionTitle } from "@/components/ui";
 import { readWorkbook } from "@/lib/excel";
-import { legacyToImport, nameKey, type ImportItem, type LegacyRow, type WorkKind } from "@/lib/work";
-import { importWork } from "../actions";
+import { legacyMediaToImport, legacyToImport, nameKey, type ImportItem, type LegacyMediaItem, type LegacyRow, type WorkKind } from "@/lib/work";
+import { importMedia, importWork } from "../actions";
 
 type Parsed = { kind: WorkKind; row: LegacyRow }[];
-const SHEETS: [string, WorkKind][] = [["LessonPlans", "lesson_plan"], ["PostRecords", "post_teaching"]];
+// ระบบส่งแผนเดิม: LessonPlans/PostRecords (คอลัมน์ ID, FullName) · ระบบคลังสื่อเดิม: Media (คอลัมน์ id, creator)
+const SHEETS: [string, WorkKind][] = [["LessonPlans", "lesson_plan"], ["PostRecords", "post_teaching"], ["Media", "teaching_media"]];
+const ownerName = (p: { kind: WorkKind; row: LegacyRow }) => String((p.kind === "teaching_media" ? p.row.creator : p.row.FullName) ?? "").trim();
 
 /** ขั้นตอน: เลือกไฟล์ Excel ที่ดาวน์โหลดจาก Google Sheet → จับคู่ชื่อครู → นำเข้า (นำเข้าซ้ำได้ ไม่เกิดรายการซ้ำ) */
 export function ImportView({ staff }: { staff: { id: string; name: string }[] }) {
@@ -33,10 +35,10 @@ export function ImportView({ staff }: { staff: { id: string; name: string }[] })
         for (const r of rows.slice(1)) {
           const row: LegacyRow = {};
           head.forEach((h, i) => { if (h) row[h] = (r as unknown[])[i]; });
-          if (row.ID) out.push({ kind, row });
+          if (kind === "teaching_media" ? row.id : row.ID) out.push({ kind, row });
         }
       }
-      if (!out.length) throw new Error("ไม่พบชีต LessonPlans หรือ PostRecords ในไฟล์นี้");
+      if (!out.length) throw new Error("ไม่พบชีต LessonPlans, PostRecords หรือ Media ในไฟล์นี้");
       setParsed(out);
     } catch (e) {
       setError((e as Error).message || "อ่านไฟล์ไม่สำเร็จ");
@@ -48,7 +50,7 @@ export function ImportView({ staff }: { staff: { id: string; name: string }[] })
   const names = useMemo(() => {
     const m = new Map<string, { name: string; n: number; id: string | null }>();
     for (const p of parsed ?? []) {
-      const name = String(p.row.FullName ?? "").trim();
+      const name = ownerName(p);
       const e = m.get(name) ?? { name, n: 0, id: byKey.get(nameKey(name)) ?? null };
       e.n++; m.set(name, e);
     }
@@ -59,18 +61,31 @@ export function ImportView({ staff }: { staff: { id: string; name: string }[] })
   async function run() {
     if (!parsed) return;
     const items: ImportItem[] = [];
+    const mediaItems: LegacyMediaItem[] = [];
     let skipped = 0;
     for (const p of parsed) {
-      const name = String(p.row.FullName ?? "").trim();
+      const name = ownerName(p);
       const sid = manual[name] || names.find((n) => n.name === name)?.id;
-      const it = sid ? legacyToImport(p.kind, p.row, sid) : null;
-      if (it) items.push(it); else skipped++;
+      if (p.kind === "teaching_media") {
+        const it = sid ? legacyMediaToImport(p.row, sid) : null;
+        if (it) mediaItems.push(it); else skipped++;
+      } else {
+        const it = sid ? legacyToImport(p.kind, p.row, sid) : null;
+        if (it) items.push(it); else skipped++;
+      }
     }
     setError(null);
     let inserted = 0, updated = 0;
+    const total = items.length + mediaItems.length;
     for (let i = 0; i < items.length; i += 200) {
-      setBusy(`กำลังนำเข้า ${Math.min(i + 200, items.length)}/${items.length}…`);
+      setBusy(`กำลังนำเข้า ${Math.min(i + 200, items.length)}/${total}…`);
       const r = await importWork(items.slice(i, i + 200));
+      if (!r.ok) { setBusy(null); return setError(`${r.error} (นำเข้าแล้ว ${inserted} รายการ กดนำเข้าซ้ำได้)`); }
+      inserted += r.inserted; updated += r.updated;
+    }
+    for (let i = 0; i < mediaItems.length; i += 200) {
+      setBusy(`กำลังนำเข้าสื่อ ${Math.min(i + 200, mediaItems.length)}/${mediaItems.length}…`);
+      const r = await importMedia(mediaItems.slice(i, i + 200));
       if (!r.ok) { setBusy(null); return setError(`${r.error} (นำเข้าแล้ว ${inserted} รายการ กดนำเข้าซ้ำได้)`); }
       inserted += r.inserted; updated += r.updated;
     }
@@ -83,9 +98,9 @@ export function ImportView({ staff }: { staff: { id: string; name: string }[] })
       <Card className="flex flex-col gap-2 text-[0.9375rem]">
         <SectionTitle>วิธีเตรียมไฟล์</SectionTitle>
         <ol className="list-decimal pl-5">
-          <li>เปิด Google Sheet ของระบบส่งแผนเดิม</li>
+          <li>เปิด Google Sheet ของระบบส่งแผนเดิม หรือระบบคลังสื่อการเรียนรู้เดิม</li>
           <li>เมนู ไฟล์ › ดาวน์โหลด › Microsoft Excel (.xlsx)</li>
-          <li>เลือกไฟล์ด้านล่าง ระบบอ่านชีต LessonPlans และ PostRecords</li>
+          <li>เลือกไฟล์ด้านล่าง ระบบอ่านชีต LessonPlans, PostRecords และ Media (สื่อ) — ไม่อ่านชีต Teachers</li>
         </ol>
         <p className="text-sm text-muted">ไฟล์ PDF ยังอยู่ใน Google Drive เดิม ระบบเก็บลิงก์ไว้เปิดดู (ผู้เปิดต้องมีสิทธิ์ในไฟล์นั้นเหมือนเดิม) · นำเข้าซ้ำได้ รายการเดิมจะปรับปรุงสถานะ ไม่เพิ่มซ้ำ</p>
       </Card>
@@ -96,7 +111,7 @@ export function ImportView({ staff }: { staff: { id: string; name: string }[] })
       </label>
       {parsed && (
         <Card className="flex flex-col gap-3">
-          <SectionTitle>พบ {parsed.filter((p) => p.kind === "lesson_plan").length} แผน · {parsed.filter((p) => p.kind === "post_teaching").length} บันทึกหลังสอน · ครู {names.length} คน</SectionTitle>
+          <SectionTitle>พบ {parsed.filter((p) => p.kind === "lesson_plan").length} แผน · {parsed.filter((p) => p.kind === "post_teaching").length} บันทึกหลังสอน{parsed.some((p) => p.kind === "teaching_media") ? ` · ${parsed.filter((p) => p.kind === "teaching_media").length} สื่อ` : ""} · ครู {names.length} คน</SectionTitle>
           {names.some((n) => !n.id) ? (
             <>
               <p className="text-sm">ชื่อที่จับคู่กับทะเบียนครูไม่ได้ — เลือกครูให้ตรงกัน (ไม่เลือก = ข้ามรายการของคนนั้น)</p>

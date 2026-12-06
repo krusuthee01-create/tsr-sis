@@ -1,7 +1,7 @@
 // ฟังก์ชันของระบบส่งงานครู (ข้อมูลสมมติ)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gradeLabelOf, normalizeArea, nameKey, legacyDate, legacyToImport, currentTermOf, trackStatus, workFolderSteps } from "../src/lib/work.ts";
+import { gradeLabelOf, normalizeArea, nameKey, legacyDate, legacyToImport, currentTermOf, trackStatus, workFolderSteps, youtubeId, driveFileId, mediaThumb, legacyMediaToImport, termOfDate } from "../src/lib/work.ts";
 
 test("ระดับชั้นจากรหัสวิชา/ชื่อหน่วย", () => {
   assert.equal(gradeLabelOf("แผนที่ 1 เศษส่วน", null, "ค16101"), "ป.6");
@@ -58,4 +58,30 @@ test("โฟลเดอร์ Drive ของงาน: ภาคเรีย�
   assert.equal(s[3].path, `work/2569-2/post_teaching/${id}`);
   assert.throws(() => workFolderSteps(2569, 4, "lesson_plan", id, "x"));
   assert.throws(() => workFolderSteps(2569, 1, "lesson_plan", "../x", "x"));
+});
+
+test("คลังสื่อ: ภาพตัวอย่างจากลิงก์ YouTube / Google Drive", () => {
+  assert.equal(youtubeId("https://youtu.be/dQw4w9WgXcQ?t=3"), "dQw4w9WgXcQ");
+  assert.equal(youtubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=x"), "dQw4w9WgXcQ");
+  assert.equal(youtubeId("https://www.youtube.com/shorts/dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+  assert.equal(mediaThumb("https://youtu.be/dQw4w9WgXcQ"), "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+  assert.equal(driveFileId("https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view?usp=sharing"), "1AbCdEfGhIjKlMn");
+  assert.equal(driveFileId("https://drive.google.com/open?id=1AbCdEfGhIjKlMn"), "1AbCdEfGhIjKlMn");
+  assert.equal(driveFileId("https://example.com/file/d/1AbCdEfGhIjKlMn"), null);
+  assert.equal(mediaThumb("https://wordwall.net/play/123"), null);
+});
+
+test("คลังสื่อ: แปลงแถวชีต Media ของระบบเดิม", () => {
+  const sid = "11111111-2222-3333-4444-555555555555";
+  const it = legacyMediaToImport({ id: "m_1", title: " เกมนับเลข ", category: "สังคมศึกษาฯ", type: "PDF", link: "ลิงก์ https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view ", creator: "x", views: "3", date: 46230 }, sid);
+  assert.ok(it);
+  assert.equal(it.legacy_id, "media:m_1");
+  assert.equal(it.title, "เกมนับเลข");
+  assert.equal(it.learning_area, "สังคมศึกษา ศาสนา และวัฒนธรรม");
+  assert.equal(it.media_url, "https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view");
+  assert.equal(it.views, 3);
+  assert.deepEqual([it.year, it.term], [2569, 1]);
+  assert.equal(legacyMediaToImport({ id: "m_2", title: "ไม่มีลิงก์", link: "#", date: 46230 }, sid), null);
+  assert.deepEqual(termOfDate("2027-01-10"), { year: 2569, term: 2 });
+  assert.deepEqual(termOfDate("2026-11-20"), { year: 2569, term: 2 });
 });

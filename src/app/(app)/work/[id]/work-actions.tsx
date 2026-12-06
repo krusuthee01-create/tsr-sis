@@ -87,15 +87,17 @@ export function ReviewPanel({ id, kind, status, initial }: { id: string; kind: W
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const plan = kind === "lesson_plan";
+  const media = kind === "teaching_media";
+  const rich = plan || media; // มีจุดเด่น/จุดที่ควรพัฒนา
   const input = "field-input w-full";
 
   async function save(s: "approved" | "returned" | "pending") {
     setBusy(true);
     setMsg(null);
-    const res = await reviewWork(id, s, plan ? r : { suggestion: r.suggestion });
+    const res = await reviewWork(id, s, rich ? r : { suggestion: r.suggestion });
     setBusy(false);
     if (!res.ok) return setMsg({ ok: false, text: res.error });
-    setMsg({ ok: true, text: s === "approved" ? "อนุมัติแล้ว แจ้งครูเรียบร้อย" : s === "returned" ? "ส่งคืนแก้ไขแล้ว แจ้งครูเรียบร้อย" : "เปลี่ยนเป็นรอตรวจแล้ว" });
+    setMsg({ ok: true, text: s === "approved" ? (media ? "อนุมัติแล้ว สื่อขึ้นคลังสื่อการเรียนรู้ แจ้งครูเรียบร้อย" : "อนุมัติแล้ว แจ้งครูเรียบร้อย") : s === "returned" ? "ส่งคืนแก้ไขแล้ว แจ้งครูเรียบร้อย" : "เปลี่ยนเป็นรอตรวจแล้ว" });
     router.refresh();
   }
 
@@ -110,9 +112,9 @@ export function ReviewPanel({ id, kind, status, initial }: { id: string; kind: W
             className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-900 hover:bg-sky-200">+ {q.label}</button>
         ))}
       </div>
-      {plan && (
+      {rich && (
         <>
-          <label className="flex flex-col gap-1 text-sm font-semibold">1. จุดเด่นของแผนการจัดการเรียนรู้
+          <label className="flex flex-col gap-1 text-sm font-semibold">1. จุดเด่นของ{media ? "สื่อ" : "แผนการจัดการเรียนรู้"}
             <textarea className={input} rows={3} value={r.strength} onChange={(e) => setR({ ...r, strength: e.target.value })} maxLength={3000} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">2. จุดที่ควรพัฒนา
@@ -120,12 +122,12 @@ export function ReviewPanel({ id, kind, status, initial }: { id: string; kind: W
           </label>
         </>
       )}
-      <label className="flex flex-col gap-1 text-sm font-semibold">{plan ? "3. ข้อเสนอแนะเพิ่มเติม" : "ข้อเสนอแนะของผู้บริหาร"}
+      <label className="flex flex-col gap-1 text-sm font-semibold">{rich ? "3. ข้อเสนอแนะเพิ่มเติม" : "ข้อเสนอแนะของผู้บริหาร"}
         <textarea className={input} rows={3} value={r.suggestion} onChange={(e) => setR({ ...r, suggestion: e.target.value })} maxLength={3000} />
       </label>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl p-2 text-sm font-semibold ${msg.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>{msg.text}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="success" disabled={busy} onClick={() => save("approved")}>{plan ? "อนุมัติให้ใช้สอนได้" : "อนุมัติ (รับทราบ)"}</Button>
+        <Button type="button" variant="success" disabled={busy} onClick={() => save("approved")}>{plan ? "อนุมัติให้ใช้สอนได้" : media ? "อนุมัติ ขึ้นคลังสื่อ" : "อนุมัติ (รับทราบ)"}</Button>
         <Button type="button" variant="danger" disabled={busy} onClick={() => save("returned")}>ส่งคืนแก้ไข</Button>
         {status !== "pending" && <Button type="button" variant="ghost" disabled={busy} onClick={() => save("pending")}>กลับเป็นรอตรวจ</Button>}
       </div>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, Plus, CaretRight, Tray, UploadSimple } from "@phosphor-icons/react/dist/ssr";
+import { Books, FileText, Plus, CaretRight, Tray, UploadSimple } from "@phosphor-icons/react/dist/ssr";
 import { getProfile, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { Badge, Card, EmptyState, LinkButton, LinkTabs, SectionTitle, Stat } from "@/components/ui";
@@ -10,7 +10,7 @@ import { ExportButton } from "./export-button";
 import { StatusBadge } from "./status-badge";
 import { withBase } from "@/lib/base-path";
 
-export const metadata = { title: "ส่งแผน / บันทึกหลังสอน" };
+export const metadata = { title: "ส่งแผน / บันทึก / สื่อ" };
 
 type SP = { t?: string; k?: string; p?: string; a?: string; g?: string; s?: string; q?: string; m?: string; f?: string };
 type Row = {
@@ -38,12 +38,14 @@ export default async function WorkPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
-      <PageHeader title="ส่งแผน / บันทึกหลังสอน" module="work" help="work"
-        subtitle={reviewer ? "ตรวจและอนุมัติแผนการจัดการเรียนรู้และบันทึกหลังสอน" : "ส่งแผนการจัดการเรียนรู้และบันทึกหลังสอนให้ผู้บริหารตรวจ"}
+      <PageHeader title="ส่งแผน / บันทึก / สื่อ" module="work" help="work"
+        subtitle={reviewer ? "ตรวจและอนุมัติแผนการจัดการเรียนรู้ บันทึกหลังสอน และสื่อการเรียนรู้" : "ส่งแผนการจัดการเรียนรู้ บันทึกหลังสอน และสื่อการเรียนรู้ให้ผู้บริหารตรวจ"}
         actions={
           <div className="flex flex-wrap gap-2">
             <LinkButton href="/work/new?kind=lesson_plan" variant="secondary"><Plus size={20} weight="bold" /> ส่งแผนฯ</LinkButton>
             <LinkButton href="/work/new?kind=post_teaching" variant="secondary"><Plus size={20} weight="bold" /> ส่งบันทึกฯ</LinkButton>
+            <LinkButton href="/work/new?kind=teaching_media" variant="secondary"><Plus size={20} weight="bold" /> ส่งสื่อฯ</LinkButton>
+            <LinkButton href="/library" variant="secondary"><Books size={20} /> คลังสื่อ</LinkButton>
           </div>
         } />
       {tabIds.length > 1 && <LinkTabs tabs={tabIds.map((id) => ({ id, label: label[id], href: `/work?t=${id}` }))} current={tab} />}
@@ -110,9 +112,10 @@ async function Mine({ sb, staffId, terms, selected }: { sb: SB; staffId: string;
   return (
     <>
       <TermSelect terms={terms} selected={selected} keep={{ t: "mine" }} />
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
         <Stat label="แผนฯ ที่ส่ง" value={rows.filter((r) => r.kind === "lesson_plan" && r.status !== "draft").length} tone="blue" />
         <Stat label="บันทึกฯ ที่ส่ง" value={rows.filter((r) => r.kind === "post_teaching" && r.status !== "draft").length} tone="gray" />
+        <Stat label="สื่อฯ ที่ส่ง" value={rows.filter((r) => r.kind === "teaching_media" && r.status !== "draft").length} tone="orange" />
         <Stat label="อนุมัติแล้ว" value={rows.filter((r) => r.status === "approved").length} tone="green" />
         <Stat label="ต้องแก้ไข" value={returned.length} tone="red" />
       </div>
@@ -125,7 +128,7 @@ async function Mine({ sb, staffId, terms, selected }: { sb: SB; staffId: string;
       {!rows.length ? (
         <EmptyState icon={<UploadSimple size={40} className="text-sky-400" />} title={`ยังไม่มีงานใน${selected.label}`}
           action={<LinkButton href="/work/new?kind=lesson_plan"><Plus size={20} weight="bold" /> ส่งแผนการจัดการเรียนรู้</LinkButton>}>
-          กดปุ่ม &quot;ส่งแผนฯ&quot; หรือ &quot;ส่งบันทึกฯ&quot; ด้านบน แล้วแนบไฟล์ PDF ผู้บริหารจะได้รับแจ้งเตือนทันที
+          กดปุ่ม &quot;ส่งแผนฯ&quot; &quot;ส่งบันทึกฯ&quot; หรือ &quot;ส่งสื่อฯ&quot; ด้านบน ผู้บริหารจะได้รับแจ้งเตือนทันที
         </EmptyState>
       ) : (
         (Object.keys(WORK_KINDS) as WorkKind[]).map((k) => {
@@ -149,6 +152,7 @@ async function Queue({ sb, kind }: { sb: SB; kind?: string }) {
         { id: "all", label: `ทั้งหมด (${all.length})`, href: "/work?t=queue" },
         { id: "lesson_plan", label: `แผนฯ (${n("lesson_plan")})`, href: "/work?t=queue&k=lesson_plan" },
         { id: "post_teaching", label: `บันทึกฯ (${n("post_teaching")})`, href: "/work?t=queue&k=post_teaching" },
+        { id: "teaching_media", label: `สื่อฯ (${n("teaching_media")})`, href: "/work?t=queue&k=teaching_media" },
       ]} />
       {rows.length ? <WorkList rows={rows} showOwner /> : (
         <EmptyState icon={<Tray size={40} className="text-green-500" />} title="ไม่มีงานรอตรวจ">ตรวจครบทุกงานแล้ว เมื่อครูส่งงานใหม่จะแจ้งเตือนบนมือถือ</EmptyState>
@@ -194,7 +198,7 @@ async function Archive({ sb, sp, terms, selected, reviewer }: { sb: SB; sp: SP; 
       {rows.length ? (
         <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table">
-            <thead><tr><th>ครูผู้สอน</th><th>กลุ่มสาระ</th><th>ชั้น</th><th>รายวิชา/หน่วย</th><th>วันที่ส่ง</th><th>สถานะ</th></tr></thead>
+            <thead><tr><th>ครูผู้สอน</th><th>กลุ่มสาระ</th><th>ชั้น</th><th>{k === "teaching_media" ? "ชื่อสื่อ" : "รายวิชา/หน่วย"}</th><th>วันที่ส่ง</th><th>สถานะ</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>

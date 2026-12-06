@@ -8,21 +8,49 @@ import { pushToStaff } from "@/lib/saraban/push";
 import { DriveSetupError, driveFolderId, getFileMeta, trashFile } from "@/lib/saraban/drive";
 import { knownFolderId } from "@/lib/saraban/drive-folders";
 import { MAX_UPLOAD_BYTES } from "@/lib/saraban/types";
-import { WORK_KINDS, isWorkKind, workFolderSteps, type ImportItem } from "@/lib/work";
+import { WORK_KINDS, isWorkKind, workFolderSteps, type ImportItem, type LegacyMediaItem } from "@/lib/work";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
-export type WorkInput = { kind: string; year: number; term: number; learning_area: string; subject_code: string; title: string; grade_label: string; note: string };
+export type WorkInput = {
+  kind: string; year: number; term: number; learning_area: string; subject_code: string; title: string; grade_label: string; note: string;
+  /** เฉพาะสื่อการเรียนรู้ */
+  media_type?: string; media_url?: string;
+};
 
 const thai = (m: string | undefined, fallback: string) => (m && /[฀-๿]/.test(m) ? m : fallback);
 
-/** ครูสร้าง (ร่าง) หรือแก้ไขรายละเอียดงาน */
-export async function saveWork(id: string | null, input: WorkInput): Promise<Result<{ id: string }>> {
+/** ครูสร้าง (ร่าง) หรือแก้ไขรายละเอียดงาน — สื่อแบบลิงก์ถูกส่งให้ตรวจทันที (แจ้ง ผอ.) */
+export async function saveWork(id: string | null, input: WorkInput): Promise<Result<{ id: string; status: string }>> {
   if (!id && !isWorkKind(input.kind)) return { ok: false, error: "ประเภทงานไม่ถูกต้อง" };
+  const url = (input.media_url ?? "").trim();
+  if (url && !/^https?:\/\/\S+$/i.test(url)) return { ok: false, error: "ลิงก์สื่อไม่ถูกต้อง (ต้องขึ้นต้นด้วย https://)" };
   const sb = await supabaseServer();
-  const { data, error } = await sb.rpc("work_save", { p_id: id, p: input });
+  const before = id ? (await sb.from("work_submissions").select("status").eq("id", id).maybeSingle()).data : null;
+  const { data, error } = await sb.rpc("work_save", { p_id: id, p: { ...input, media_url: url } });
   if (error || typeof data !== "string") return { ok: false, error: thai(error?.message, "บันทึกไม่สำเร็จ กรุณาลองใหม่") };
+  const { data: after_ } = await sb.from("work_submissions").select("status, kind, title, staff_id").eq("id", data).maybeSingle();
+  const was = (before?.status as string | undefined) ?? "draft";
+  if (after_?.status === "pending" && (was === "draft" || was === "returned")) {
+    notifyDirectors(sb, data, after_.staff_id as string, after_.kind as string, after_.title as string, was === "returned");
+  }
   revalidatePath("/work");
-  return { ok: true, id: data };
+  revalidatePath("/library");
+  return { ok: true, id: data, status: (after_?.status as string) ?? "draft" };
+}
+
+/** แจ้ง ผอ. เมื่อมีงานส่งใหม่/ส่งงานที่แก้ไขแล้ว (ทำหลังตอบกลับผู้ใช้) */
+function notifyDirectors(sb: Awaited<ReturnType<typeof supabaseServer>>, submissionId: string, staffId: string, kindId: string, title: string, resubmit: boolean) {
+  after(async () => {
+    const [{ data: dirs }, { data: me }] = await Promise.all([sb.rpc("task_director_ids"), sb.rpc("my_profile")]);
+    const ids = ((dirs ?? []) as string[]).filter((d) => d !== staffId);
+    if (!ids.length) return;
+    const kind = isWorkKind(kindId) ? WORK_KINDS[kindId].label : "งาน";
+    const who = (me as { first_name?: string } | null)?.first_name ?? "ครู";
+    await pushToStaff(ids, {
+      title: resubmit ? `${who} ส่ง${kind}ที่แก้ไขแล้ว` : `${who} ส่ง${kind}`,
+      body: title, url: withBase(`/work/${submissionId}`),
+    }).catch((e) => console.error("work push failed", (e as Error).message));
+  });
 }
 
 /** หลังเบราว์เซอร์อัปโหลดเข้า Drive แล้ว: ตรวจว่าไฟล์เป็นของงานนี้จริง แล้วบันทึก (งานร่าง/ส่งคืน → รอตรวจ และแจ้ง ผอ.) */
@@ -70,16 +98,7 @@ export async function finalizeWorkUpload(submissionId: string, driveFileId: stri
   }
   // ส่งงานใหม่/ส่งงานที่แก้ไขแล้ว: แจ้ง ผอ.
   if (before.status === "draft" || before.status === "returned") {
-    const [{ data: dirs }, { data: me }] = await Promise.all([sb.rpc("task_director_ids"), sb.rpc("my_profile")]);
-    const ids = ((dirs ?? []) as string[]).filter((d) => d !== staffId);
-    const kind = isWorkKind(before.kind) ? WORK_KINDS[before.kind].label : "งาน";
-    const who = (me as { first_name?: string } | null)?.first_name ?? "ครู";
-    if (ids.length) {
-      after(() => pushToStaff(ids, {
-        title: before.status === "returned" ? `${who} ส่ง${kind}ที่แก้ไขแล้ว` : `${who} ส่ง${kind}`,
-        body: before.title as string, url: withBase(`/work/${submissionId}`),
-      }).catch((e) => console.error("work push failed", (e as Error).message)));
-    }
+    notifyDirectors(sb, submissionId, staffId, before.kind as string, before.title as string, before.status === "returned");
   }
   revalidatePath("/work");
   return { ok: true, fileId };
@@ -120,6 +139,7 @@ export async function reviewWork(id: string, status: "approved" | "returned" | "
     }).catch((e) => console.error("work push failed", (e as Error).message)));
   }
   revalidatePath("/work");
+  revalidatePath("/library");
   return { ok: true };
 }
 
@@ -130,6 +150,18 @@ export async function importWork(items: ImportItem[]): Promise<Result<{ inserted
   const { data, error } = await sb.rpc("work_import", { p: items });
   if (error) return { ok: false, error: thai(error.message, "นำเข้าไม่สำเร็จ") };
   revalidatePath("/work");
+  const r = data as { inserted: number; updated: number };
+  return { ok: true, inserted: r.inserted, updated: r.updated };
+}
+
+/** นำเข้าสื่อจากระบบคลังสื่อเดิม (ชีต Media) */
+export async function importMedia(items: LegacyMediaItem[]): Promise<Result<{ inserted: number; updated: number }>> {
+  if (!Array.isArray(items) || items.length > 500) return { ok: false, error: "ข้อมูลมากเกินไป (ครั้งละไม่เกิน 500 รายการ)" };
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("media_import", { p: items });
+  if (error) return { ok: false, error: thai(error.message, "นำเข้าไม่สำเร็จ") };
+  revalidatePath("/work");
+  revalidatePath("/library");
   const r = data as { inserted: number; updated: number };
   return { ok: true, inserted: r.inserted, updated: r.updated };
 }

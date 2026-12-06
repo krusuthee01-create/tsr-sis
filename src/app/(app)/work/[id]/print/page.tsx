@@ -4,7 +4,7 @@ import { PrintButton } from "@/components/export-button";
 import { formatThaiDate } from "@/lib/thai-date";
 import { fullName, type StaffName } from "../../data";
 
-export const metadata = { title: "บันทึกข้อความขออนุมัติใช้แผนการจัดการเรียนรู้" };
+export const metadata = { title: "บันทึกข้อความขออนุมัติ" };
 
 const bkkDate = (ts: string | null) => (ts ? new Date(new Date(ts).getTime() + 7 * 3600_000).toISOString().slice(0, 10) : null);
 
@@ -16,7 +16,9 @@ export default async function PrintWork({ params }: { params: Promise<{ id: stri
     getSettings(),
     sb.from("work_submissions").select("*, staff:staff!work_submissions_staff_id_fkey(prefix, first_name, last_name, position, academic_rank)").eq("id", id).maybeSingle(),
   ]);
-  if (!w || w.kind !== "lesson_plan") notFound();
+  if (!w || (w.kind !== "lesson_plan" && w.kind !== "teaching_media")) notFound();
+  const media = w.kind === "teaching_media";
+  const what = media ? "สื่อการจัดการเรียนรู้" : "แผนการจัดการเรียนรู้";
   const staff = w.staff as (StaffName & { position: string | null; academic_rank: string | null }) | null;
   const review = (w.review ?? {}) as Record<string, string>;
   const approved = w.status === "approved";
@@ -30,19 +32,29 @@ export default async function PrintWork({ params }: { params: Promise<{ id: stri
       <article className="bg-white p-[18mm] text-[15px] leading-relaxed text-black shadow print:p-0 print:shadow-none">
         <h1 className="mb-4 text-center text-2xl font-bold">บันทึกข้อความ</h1>
         <p><b>ส่วนราชการ</b> {school}</p>
-        <p><b>เรื่อง</b> ขออนุมัติใช้แผนการจัดการเรียนรู้ ภาคเรียนที่ {w.term}/{w.year}</p>
+        <p><b>เรื่อง</b> {media ? `ขออนุมัติใช้สื่อการจัดการเรียนรู้ เรื่อง ${w.title}` : `ขออนุมัติใช้แผนการจัดการเรียนรู้ ภาคเรียนที่ ${w.term}/${w.year}`}</p>
         <hr className="my-3 border-black" />
         <p className="mb-2"><b>เรียน</b> ผู้อำนวยการ{school}</p>
         <p className="mb-3 indent-12">
-          ด้วยข้าพเจ้า <b>{fullName(staff)}</b> ตำแหน่ง {[staff?.position, staff?.academic_rank].filter(Boolean).join(" ") || "ครู"} ได้จัดทำแผนการจัดการเรียนรู้ รายละเอียดดังนี้
+          ด้วยข้าพเจ้า <b>{fullName(staff)}</b> ตำแหน่ง {[staff?.position, staff?.academic_rank].filter(Boolean).join(" ") || "ครู"} ได้จัดทำ{media ? `สื่อการจัดการเรียนรู้ เพื่อใช้ประกอบการจัดกิจกรรมการเรียนรู้ให้แก่นักเรียน ภาคเรียนที่ ${w.term}/${w.year} และเผยแพร่ในคลังสื่อการเรียนรู้ของโรงเรียน` : "แผนการจัดการเรียนรู้"} รายละเอียดดังนี้
         </p>
         <div className="mb-3 flex flex-col [&>div+div]:border-t-0">
           <div className={row}><span>กลุ่มสาระการเรียนรู้</span><span>{w.learning_area ?? "-"}</span></div>
-          <div className={row}><span>รหัสวิชา / ระดับชั้น</span><span>{[w.subject_code, w.grade_label].filter(Boolean).join(" / ") || "-"}</span></div>
-          <div className={row}><span>รายวิชา / หน่วย</span><span>{w.title}</span></div>
+          {media ? (
+            <>
+              <div className={row}><span>ชื่อสื่อ</span><span>{w.title}</span></div>
+              <div className={row}><span>ประเภท / ระดับชั้น</span><span>{[w.media_type, w.grade_label].filter(Boolean).join(" / ") || "-"}</span></div>
+              {w.media_url && <div className={row}><span>ลิงก์สื่อ</span><span className="break-all">{w.media_url}</span></div>}
+            </>
+          ) : (
+            <>
+              <div className={row}><span>รหัสวิชา / ระดับชั้น</span><span>{[w.subject_code, w.grade_label].filter(Boolean).join(" / ") || "-"}</span></div>
+              <div className={row}><span>รายวิชา / หน่วย</span><span>{w.title}</span></div>
+            </>
+          )}
           <div className={row}><span>วันที่ส่ง</span><span>{formatThaiDate(bkkDate(w.submitted_at), "long")}</span></div>
         </div>
-        <p className="mb-8 indent-12">จึงเรียนมาเพื่อโปรดพิจารณาตรวจสอบและอนุมัติให้ใช้แผนการจัดการเรียนรู้ดังกล่าว</p>
+        <p className="mb-8 indent-12">จึงเรียนมาเพื่อโปรดพิจารณาตรวจสอบและอนุมัติให้ใช้{what}ดังกล่าว</p>
         <div className="mb-6 ml-auto w-72 text-center">
           <div className="mb-1 border-b border-dotted border-black pt-8" />
           <p>({fullName(staff)})</p><p>ครูผู้สอน / ผู้เสนอ</p>
@@ -55,7 +67,7 @@ export default async function PrintWork({ params }: { params: Promise<{ id: stri
         </div>
         <div className="ml-auto w-80 text-center">
           <p className="mb-1 text-left font-bold">คำสั่ง / ผลการพิจารณาของผู้อำนวยการสถานศึกษา</p>
-          <p className="mb-6 text-left">[{approved ? " ✓ " : "   "}] อนุมัติให้ใช้สอนได้ &nbsp; [{w.status === "returned" ? " ✓ " : "   "}] ไม่อนุมัติ ให้ปรับปรุงแก้ไข</p>
+          <p className="mb-6 text-left">[{approved ? " ✓ " : "   "}] {media ? "อนุมัติให้ใช้และเผยแพร่ได้" : "อนุมัติให้ใช้สอนได้"} &nbsp; [{w.status === "returned" ? " ✓ " : "   "}] ไม่อนุมัติ ให้ปรับปรุงแก้ไข</p>
           <div className="mb-1 border-b border-dotted border-black pt-6" />
           <p>({director || "................................................"})</p>
           <p>ผู้อำนวยการ{school}</p>
