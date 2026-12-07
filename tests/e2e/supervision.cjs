@@ -164,7 +164,7 @@ function nextSaturday(from) {
   await s.getByRole("button", { name: "เอกสารผ่าน" }).click();
   ok(await waitSql(`select doc_status from supervision_bookings where id = '${id}'`, "passed") === "passed", "เอกสารผ่าน");
   await s.reload();
-  ok(await s.getByRole("link", { name: /ประเมิน/ }).count() === 1, "ผู้นิเทศเห็นปุ่มประเมิน");
+  ok(await s.getByRole("link", { name: "ประเมิน", exact: true }).count() === 1, "ผู้นิเทศเห็นปุ่มประเมิน");
 
   step("ผู้นิเทศ: บันทึกร่างก่อนวันนิเทศ (ประกาศไม่ได้)");
   await s.goto(BASE + `/supervision/${id}/evaluate`);
@@ -206,7 +206,7 @@ function nextSaturday(from) {
   ok(sql(`select status || '|' || raw_score || '|' || max_score || '|' || percent || '|' || rating from supervision_evaluations where booking_id = '${id}'`) === "published|86|100|86.00|ดีมาก", "ประกาศผล 86% ระดับดีมาก");
   ok(sql(`select status from supervision_bookings where id = '${id}'`) === "completed", "รายการเป็น นิเทศแล้ว");
   ok(sql(`select jsonb_array_length(questions) || '|' || jsonb_array_length(sections) from supervision_evaluations where booking_id = '${id}'`) === "20|4", "เก็บชุดคำถาม 20 ข้อ และคะแนน 4 ด้าน");
-  ok(await s.getByRole("link", { name: /ประเมิน/ }).count() === 0, "ประกาศแล้วแก้ไขไม่ได้");
+  ok(await s.getByRole("link", { name: /^ประเมิน$|แก้ไข \/ ประกาศผล/ }).count() === 0, "ประกาศแล้วแก้ไขไม่ได้");
 
   step("ครู: เห็นผล + รับทราบ");
   await t.goto(BASE + `/supervision/${id}`);
