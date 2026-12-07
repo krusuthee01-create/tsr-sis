@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { CalendarCheck, GearSix, Plus, Tray } from "@phosphor-icons/react/dist/ssr";
+import { CalendarCheck, ChartBar, GearSix, Plus, Tray } from "@phosphor-icons/react/dist/ssr";
 import { getProfile, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { Card, EmptyState, LinkButton, LinkTabs, SectionTitle, Stat } from "@/components/ui";
 import { formatThaiDate, todayISO } from "@/lib/thai-date";
 import { withBase } from "@/lib/base-path";
-import { fullName, termContext, type StaffName, type TermOpt } from "../work/data";
-import { BOOKING_SELECT, canViewAllSup, isCoordinator, type BookingRow } from "./data";
+import { termContext, type TermOpt } from "../work/data";
+import { BOOKING_SELECT, canViewAllSup, isCoordinator, supervisionPool, type BookingRow, type PoolTeacher } from "./data";
 import { BookingList } from "./list";
 
 export const metadata = { title: "นิเทศภายใน" };
@@ -47,6 +47,7 @@ export default async function SupervisionPage({ searchParams }: { searchParams: 
         actions={
           <div className="flex flex-wrap gap-2">
             <LinkButton href="/supervision/new" variant="secondary"><Plus size={20} weight="bold" /> {coord ? "จองนิเทศ / บันทึก" : "จองนิเทศ"}</LinkButton>
+            {viewAll && <LinkButton href="/supervision/report" variant="secondary"><ChartBar size={20} /> รายงานผลนิเทศ</LinkButton>}
             {coord && <LinkButton href="/supervision/settings" variant="secondary"><GearSix size={20} /> ตั้งค่า</LinkButton>}
           </div>
         } />
@@ -69,14 +70,13 @@ export default async function SupervisionPage({ searchParams }: { searchParams: 
 
 function TermSelect({ options, selected, tab, s }: { options: TermOpt[]; selected: TermOpt; tab: string; s?: string }) {
   return (
-    <form className="flex flex-wrap items-end gap-2" action={withBase("/supervision")}>
+    <form className="flex flex-wrap items-center gap-2" action={withBase("/supervision")}>
       <input type="hidden" name="t" value={tab} />
       {s && <input type="hidden" name="s" value={s} />}
-      <label className="flex flex-col gap-1 text-sm font-semibold">ภาคเรียน
-        <select name="p" defaultValue={selected.key} className="field-input">
-          {options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-        </select>
-      </label>
+      <label htmlFor="sup-term" className="text-sm font-semibold">ภาคเรียน</label>
+      <select id="sup-term" name="p" defaultValue={selected.key} className="field-input w-auto">
+        {options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+      </select>
       <button type="submit" className="min-h-[2.875rem] rounded-xl border-[1.5px] border-slate-300 bg-white px-4 font-semibold">แสดง</button>
     </form>
   );
@@ -135,28 +135,30 @@ async function Overview({ rows, today, viewAll, coord, sb, term }: { rows: Booki
   const live = rows.filter((b) => b.status !== "cancelled");
   const upcoming = live.filter((b) => b.obs_date >= today && (b.status === "confirmed" || b.status === "pending")).slice(0, 30);
   const done = live.filter((b) => b.status === "completed");
-  const published = done.filter((b) => b.evaluation?.status === "published" && b.evaluation.percent !== null && !b.evaluation.legacy_format);
+  // คะแนนเฉลี่ยรวมนับทุกผลที่ประกาศ · รายด้านนับเฉพาะแบบประเมินปัจจุบัน (ผลรูปแบบเดิมชุดคำถามต่างกัน)
+  const published = done.filter((b) => b.evaluation?.status === "published" && b.evaluation.percent !== null);
+  const current = published.filter((b) => !b.evaluation!.legacy_format);
   const avg = published.length ? Math.round((published.reduce((s, b) => s + Number(b.evaluation!.percent), 0) / published.length) * 100) / 100 : null;
 
-  // ครูที่ควรได้รับการนิเทศ: ครูผู้สอนของภาคเรียนนี้ (ไม่มีข้อมูลครูผู้สอน → บุคลากรที่ใช้งานทั้งหมด ยกเว้น ผอ.)
-  let notYet: { id: string; name: string }[] = [];
+  // ครูที่ควรได้รับการนิเทศ (ดู supervisionPool)
+  let notYet: NotYet[] = [];
   let totalTeachers = 0;
+  let pool: PoolTeacher[] = [];
   if (viewAll) {
-    const { data: t } = await sb.from("terms").select("id").eq("year", term.year).eq("term", term.term).maybeSingle();
-    const { data: asg } = t ? await sb.from("teaching_assignments").select("staff_id").eq("term_id", t.id) : { data: [] };
-    const ids = new Set(((asg ?? []) as { staff_id: string }[]).map((a) => a.staff_id));
-    const { data: staff } = await sb.from("staff").select("id, prefix, first_name, last_name, saraban_role").eq("active", true).eq("approved", true).order("first_name");
-    const pool = ((staff ?? []) as (StaffName & { id: string; saraban_role: string })[]).filter((s) => (ids.size ? ids.has(s.id) : s.saraban_role !== "director"));
+    pool = await supervisionPool(sb, term.year, term.term);
     totalTeachers = pool.length;
     const booked = new Set(live.map((b) => b.staff_id));
-    notYet = pool.filter((s) => !booked.has(s.id)).map((s) => ({ id: s.id, name: fullName(s) }));
+    notYet = pool.filter((t) => !t.ids.some((id) => booked.has(id)));
   }
-  const supervised = new Set(done.map((b) => b.staff_id)).size;
+  const doneIds = new Set(done.map((b) => b.staff_id));
+  // นับตามรายชื่อครูที่ควรได้รับการนิเทศ (ไม่มีรายชื่อ → นับจากรายการที่นิเทศแล้ว)
+  const supervised = pool.length ? pool.filter((t) => t.ids.some((id) => doneIds.has(id))).length : doneIds.size;
+  const pending = live.filter((b) => b.status === "pending" || b.status === "returned").length;
 
   // ค่าเฉลี่ยรายด้าน (เฉพาะผลที่ประกาศ แบบใหม่) — ดึงคะแนนรายด้าน
   let sections: { topic: string; percent: number; n: number }[] = [];
-  if (viewAll && published.length) {
-    const { data: ev } = await sb.from("supervision_evaluations").select("sections").in("booking_id", published.map((b) => b.id));
+  if (viewAll && current.length) {
+    const { data: ev } = await sb.from("supervision_evaluations").select("sections").in("booking_id", current.map((b) => b.id));
     const acc = new Map<string, { s: number; m: number; n: number }>();
     for (const e of (ev ?? []) as { sections: { topic: string; score: number; max: number }[] }[]) {
       for (const s of e.sections ?? []) {
@@ -172,10 +174,11 @@ async function Overview({ rows, today, viewAll, coord, sb, term }: { rows: Booki
     <>
       {viewAll && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="ครูที่นิเทศแล้ว" value={`${supervised}${totalTeachers ? `/${totalTeachers}` : ""}`} sub={totalTeachers ? `${Math.round((supervised * 100) / totalTeachers)}%` : undefined} tone="green" />
-          <Stat label="รออนุมัติ" value={live.filter((b) => b.status === "pending").length} tone="amber" />
-          <Stat label="กำลังจะถึง" value={live.filter((b) => b.status === "confirmed" && b.obs_date >= today).length} tone="blue" />
-          <Stat label="ค่าเฉลี่ยผลการนิเทศ" value={avg !== null ? `${avg}%` : "-"} sub={`${published.length} รายการ`} />
+          <Stat label="ครูที่นิเทศแล้ว" value={`${supervised}${totalTeachers ? `/${totalTeachers}` : ""}`} tone="green"
+            sub={totalTeachers ? <Progress value={(supervised * 100) / totalTeachers} /> : undefined} />
+          <Stat label="รออนุมัติ" value={pending} tone={pending ? "amber" : "gray"} sub={pending ? "รอฝ่ายวิชาการ" : "ไม่มีค้าง"} />
+          <Stat label="กำลังจะถึง" value={live.filter((b) => b.status === "confirmed" && b.obs_date >= today).length} tone="blue" sub="อนุมัติแล้ว" />
+          <Stat label="ค่าเฉลี่ยผลการนิเทศ" value={avg !== null ? `${avg}%` : <span className="text-lg">ยังไม่มีผล</span>} sub={`จากผลที่ประกาศ ${published.length} รายการ`} />
         </div>
       )}
       <Card>
@@ -196,16 +199,7 @@ async function Overview({ rows, today, viewAll, coord, sb, term }: { rows: Booki
           </ul>
         </Card>
       )}
-      {viewAll && notYet.length > 0 && (
-        <Card>
-          <SectionTitle>ครูที่ยังไม่ได้จองนิเทศในภาคเรียนนี้ ({notYet.length})</SectionTitle>
-          <ul className="flex flex-wrap gap-2 text-sm">
-            {notYet.map((t) => (
-              <li key={t.id}>{coord ? <Link href={`/supervision/new?staff=${t.id}`} className="inline-flex rounded-full bg-slate-100 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-200">{t.name}</Link> : <span className="inline-flex rounded-full bg-slate-100 px-3 py-1.5 font-semibold text-slate-700">{t.name}</span>}</li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      {viewAll && notYet.length > 0 && <NotYetCard list={notYet} coord={coord} />}
       {viewAll && done.length > 0 && (
         <Card>
           <SectionTitle>นิเทศแล้วล่าสุด</SectionTitle>
@@ -214,5 +208,49 @@ async function Overview({ rows, today, viewAll, coord, sb, term }: { rows: Booki
         </Card>
       )}
     </>
+  );
+}
+
+type NotYet = PoolTeacher;
+
+function Progress({ value }: { value: number }) {
+  const v = Math.max(0, Math.min(100, Math.round(value)));
+  return (
+    <span className="mt-1 flex items-center gap-2">
+      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-green-200" role="progressbar" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100} aria-label="ร้อยละครูที่นิเทศแล้ว">
+        <span className="block h-full rounded-full bg-green-700" style={{ width: `${v}%` }} />
+      </span>
+      <span className="tabular-nums">{v}%</span>
+    </span>
+  );
+}
+
+/** รายชื่อครูที่ยังไม่จอง — เรียงตามชื่อ จัดเป็นคอลัมน์ตรงกัน กลุ่มสาระเป็นตัวเล็กท้ายแถว */
+function NotYetCard({ list, coord }: { list: NotYet[]; coord: boolean }) {
+  return (
+    <Card>
+      <SectionTitle action={coord ? <span className="hidden text-xs text-muted sm:inline">แตะชื่อเพื่อบันทึกการจองแทนครู</span> : undefined}>
+        ครูที่ยังไม่ได้จองนิเทศในภาคเรียนนี้ ({list.length} คน)
+      </SectionTitle>
+      <ol className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
+        {list.map((t, i) => {
+          const body = (
+            <>
+              <span className="w-6 shrink-0 text-right text-xs tabular-nums text-slate-400">{i + 1}.</span>
+              <span className="min-w-0 flex-1 truncate font-medium">{t.name}</span>
+              {t.area && <span className="max-w-[45%] shrink-0 truncate text-xs text-muted">{t.area}</span>}
+              {coord && <Plus size={16} className="shrink-0 text-slate-400 group-hover:text-navy-700" aria-hidden />}
+            </>
+          );
+          return (
+            <li key={t.id} className="border-b border-slate-100">
+              {coord
+                ? <Link href={`/supervision/new?staff=${t.id}`} className="group flex min-h-11 items-center gap-2 rounded-lg px-1 text-[0.9375rem] hover:bg-slate-50" title={`จองนิเทศให้ ${t.name}`}>{body}</Link>
+                : <span className="flex min-h-11 items-center gap-2 px-1 text-[0.9375rem]">{body}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
   );
 }

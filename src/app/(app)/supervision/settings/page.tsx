@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { getProfile, getSettings, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
-import { Card, SectionTitle } from "@/components/ui";
+import { FileXls } from "@phosphor-icons/react/dist/ssr";
+import { Card, LinkButton, SectionTitle } from "@/components/ui";
 import type { FormItem } from "@/lib/supervision";
 import { fullName, termContext, type StaffName } from "../../work/data";
 import { isCoordinator } from "../data";
@@ -26,7 +27,8 @@ export default async function SupervisionSettings({ searchParams }: { searchPara
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <PageHeader title="ตั้งค่านิเทศภายใน" module="supervision" back="/supervision?t=manage" help="supervision"
-        subtitle="รายชื่อผู้นิเทศตามคำสั่งแต่งตั้งรายปี และแบบประเมิน (เปิดใช้ทีละ 1 แบบ)" />
+        subtitle="รายชื่อผู้นิเทศตามคำสั่งแต่งตั้งรายปี และแบบประเมิน (เปิดใช้ทีละ 1 แบบ)"
+        actions={<LinkButton href="/supervision/import" variant="secondary"><FileXls size={20} /> นำเข้าจากระบบเดิม</LinkButton>} />
       <Card>
         <SectionTitle>ผู้นิเทศ ปีการศึกษา {year}</SectionTitle>
         <SupervisorsEditor key={year} year={year} years={[thisYear + 1, thisYear, thisYear - 1, thisYear - 2]}

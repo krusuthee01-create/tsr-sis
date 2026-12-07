@@ -65,7 +65,8 @@ export const RATING_TONE: Record<string, "green" | "blue" | "amber" | "red"> = {
 export const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : "");
 
 /** ข้อความคาบ/เวลา */
-export function periodText(period: number | null, start: string, end: string) {
+export function periodText(period: number | null, start: string | null, end: string | null) {
+  if (!start || !end) return period ? `คาบ ${period}` : "ไม่ระบุเวลา";
   return `${period ? `คาบ ${period} · ` : "นอกคาบ · "}${hhmm(start)}–${hhmm(end)} น.`;
 }
 

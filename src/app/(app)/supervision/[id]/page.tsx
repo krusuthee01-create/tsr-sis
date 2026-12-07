@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowSquareOut, ClipboardText, PencilSimple, VideoCamera } from "@phosphor-icons/react/dist/ssr";
+import { ArrowSquareOut, ClipboardText, PencilSimple, Printer, VideoCamera } from "@phosphor-icons/react/dist/ssr";
 import { getProfile, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { Badge, Card, LinkButton, SectionTitle } from "@/components/ui";
 import { formatThaiDate, formatThaiDateTime, todayISO } from "@/lib/thai-date";
-import { withBase } from "@/lib/base-path";
-import { driveFileId } from "@/lib/work";
+import { photoSrc } from "../photo-src";
 import { BOOKING_STATUS, RATING_TONE, docStatusOf, isBookingStatus, nextStep, periodText, type Question, type Section } from "@/lib/supervision";
 import { fullName, type StaffName } from "../../work/data";
 import { BOOKING_SELECT, canViewAllSup, isCoordinator, type BookingRow } from "../data";
@@ -26,13 +25,9 @@ const ACTION: Record<string, string> = {
   book: "จองนิเทศ", edit: "แก้ไขการจอง", approve: "อนุมัติ + มอบหมายผู้นิเทศ", return: "ส่งกลับให้แก้ไข", reassign: "เปลี่ยนผู้นิเทศ", cancel: "ยกเลิก",
   file: "แนบเอกสาร", unfile: "ลบไฟล์", docs: "ส่งเอกสารให้ผู้นิเทศตรวจ", docs_pass: "เอกสารผ่าน", docs_revision: "ให้แก้ไขเอกสาร",
   photo: "อัปโหลดภาพกิจกรรม", publish: "ประกาศผลการนิเทศ", unpublish: "ยกเลิกการประกาศผล", acknowledge: "ครูรับทราบผล",
+  import: "นำเข้าจากระบบเดิม",
 };
 
-const photoSrc = (f: FileRow) => {
-  if (f.drive_file_id) return withBase(`/supervision/api/file/${f.id}`);
-  const id = driveFileId(f.external_url);
-  return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w800` : f.external_url ?? "";
-};
 
 export default async function SupervisionDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -82,7 +77,12 @@ export default async function SupervisionDetail({ params }: { params: Promise<{ 
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <PageHeader title={`นิเทศ: ${fullName(b.teacher)}`} module="supervision" back="/supervision" help="supervision"
         subtitle={`${b.subject_label} · ${b.room_label} · ${formatThaiDate(b.obs_date, "weekday")} ${periodText(b.period, b.start_time, b.end_time)}`}
-        actions={canEditBooking ? <LinkButton href={`/supervision/${id}/edit`} variant="secondary"><PencilSimple size={20} /> แก้ไขการจอง</LinkButton> : undefined} />
+        actions={(canEditBooking || e) ? (
+          <div className="flex flex-wrap gap-2">
+            {canEditBooking && <LinkButton href={`/supervision/${id}/edit`} variant="secondary"><PencilSimple size={20} /> แก้ไขการจอง</LinkButton>}
+            {e && <LinkButton href={`/supervision/${id}/print`} variant="secondary"><Printer size={20} /> พิมพ์แบบบันทึก</LinkButton>}
+          </div>
+        ) : undefined} />
 
       <Card className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">

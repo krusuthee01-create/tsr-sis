@@ -9,6 +9,7 @@ import { DriveSetupError, driveFolderId, getFileMeta, trashFile } from "@/lib/sa
 import { knownFolderId } from "@/lib/saraban/drive-folders";
 import { MAX_UPLOAD_BYTES } from "@/lib/saraban/types";
 import { isSupFileKind } from "@/lib/supervision";
+import type { SupLegacyItem } from "@/lib/supervision-import";
 import { supFolderSteps } from "./folders";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -262,4 +263,19 @@ export async function setSupervisors(year: number, list: { staff_id: string; dut
   revalidatePath("/supervision/settings");
   revalidatePath("/supervision");
   return { ok: true, n: Number(data) };
+}
+
+// ---------------------------------------------------------------------
+// นำเข้าจากระบบเดิม (ส่งทีละชุดจากเบราว์เซอร์)
+// ---------------------------------------------------------------------
+export type SupImportPayload = Omit<SupLegacyItem, "owner" | "teacher_code" | "source" | "supervisor_name"> & { staff_id: string; supervisor_id: string | null };
+
+export async function importSupervision(items: SupImportPayload[]): Promise<Result<{ inserted: number; updated: number; kept: number; evaluations: number; files: number; skipped: number }>> {
+  if (!Array.isArray(items) || items.length > 200) return { ok: false, error: "ข้อมูลมากเกินไป (ครั้งละไม่เกิน 200 รายการ)" };
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("sup_import", { p: items });
+  if (error) return { ok: false, error: thai(error.message, "นำเข้าไม่สำเร็จ") };
+  refresh();
+  const r = data as { inserted: number; updated: number; kept: number; evaluations: number; files: number; skipped: number };
+  return { ok: true, ...r };
 }
