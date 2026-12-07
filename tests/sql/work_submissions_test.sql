@@ -23,7 +23,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
 do $$
 declare s uuid;
 begin
-  perform pg_temp.expect_error('select public.work_save(null, ''{"kind":"lesson_plan","year":2569,"term":2,"title":" "}'')', 'กรุณาระบุรายวิชา%');
+  perform pg_temp.expect_error('select public.work_save(null, ''{"kind":"lesson_plan","year":2569,"term":2,"title":" "}'')', 'กรุณาระบุชื่องาน%');
   s := public.work_save(null, '{"kind":"lesson_plan","year":2569,"term":2,"learning_area":"คณิตศาสตร์","subject_code":"ค16101","title":"แผนที่ 1 เศษส่วน","grade_label":"ป.6"}');
   insert into ids values ('s', s);
   assert (select status from public.work_submissions where id = s) = 'draft';
