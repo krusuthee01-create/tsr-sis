@@ -4,7 +4,10 @@ import { getProfile, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { Badge, Card, EmptyState, LinkButton, LinkTabs, SectionTitle, Stat } from "@/components/ui";
 import { formatThaiDate, THAI_MONTHS } from "@/lib/thai-date";
-import { LEARNING_AREAS, WORK_KINDS, WORK_STATUS, isWorkKind, trackStatus, type WorkKind, type WorkStatus } from "@/lib/work";
+import { LEARNING_AREAS, SUBMIT_KINDS, WORK_KINDS, WORK_STATUS, trackStatus, type WorkKind, type WorkStatus } from "@/lib/work";
+
+/** ประเภทงานของเมนูนี้ (รายงานพัฒนาตนเองอยู่เมนู "พัฒนาตนเอง") */
+const isSubmitKind = (v: unknown): v is WorkKind => (SUBMIT_KINDS as readonly unknown[]).includes(v);
 import { canReviewWork, canViewAllWork, fullName, termContext, type StaffName, type TermOpt } from "./data";
 import { ExportButton } from "./export-button";
 import { StatusBadge } from "./status-badge";
@@ -110,7 +113,7 @@ function WorkList({ rows, showOwner }: { rows: Row[]; showOwner?: boolean }) {
 }
 
 async function Mine({ sb, staffId, terms, selected }: { sb: SB; staffId: string; terms: TermOpt[]; selected: TermOpt }) {
-  const { data } = await sb.from("work_submissions").select(SELECT).eq("staff_id", staffId)
+  const { data } = await sb.from("work_submissions").select(SELECT).eq("staff_id", staffId).neq("kind", "training")
     .eq("year", selected.year).eq("term", selected.term).order("created_at", { ascending: false });
   const rows = (data ?? []) as unknown as Row[];
   const returned = rows.filter((r) => r.status === "returned");
@@ -137,7 +140,7 @@ async function Mine({ sb, staffId, terms, selected }: { sb: SB; staffId: string;
           กดปุ่ม &quot;ส่งแผนฯ&quot; &quot;ส่งบันทึกฯ&quot; &quot;ส่งสื่อฯ&quot; หรือ &quot;ส่งวิจัย&quot; ด้านบน ผู้บริหารจะได้รับแจ้งเตือนทันที
         </EmptyState>
       ) : (
-        (Object.keys(WORK_KINDS) as WorkKind[]).map((k) => {
+        (SUBMIT_KINDS as readonly WorkKind[]).map((k) => {
           const list = rows.filter((r) => r.kind === k && r.status !== "returned");
           return list.length ? <section key={k}><SectionTitle>{WORK_KINDS[k].label} ({list.length})</SectionTitle><WorkList rows={list} /></section> : null;
         })
@@ -147,9 +150,9 @@ async function Mine({ sb, staffId, terms, selected }: { sb: SB; staffId: string;
 }
 
 async function Queue({ sb, kind }: { sb: SB; kind?: string }) {
-  const { data } = await sb.from("work_submissions").select(SELECT).eq("status", "pending").order("submitted_at", { ascending: true }).limit(500);
+  const { data } = await sb.from("work_submissions").select(SELECT).eq("status", "pending").neq("kind", "training").order("submitted_at", { ascending: true }).limit(500);
   const all = (data ?? []) as unknown as Row[];
-  const k = isWorkKind(kind) ? kind : null;
+  const k = isSubmitKind(kind) ? kind : null;
   const rows = k ? all.filter((r) => r.kind === k) : all;
   const n = (x: WorkKind) => all.filter((r) => r.kind === x).length;
   return (
@@ -169,7 +172,7 @@ async function Queue({ sb, kind }: { sb: SB; kind?: string }) {
 }
 
 async function Archive({ sb, sp, terms, selected, reviewer }: { sb: SB; sp: SP; terms: TermOpt[]; selected: TermOpt; reviewer: boolean }) {
-  const k = isWorkKind(sp.k) ? sp.k : "lesson_plan";
+  const k = isSubmitKind(sp.k) ? sp.k : "lesson_plan";
   let q = sb.from("work_submissions").select(SELECT).eq("kind", k).eq("year", selected.year).eq("term", selected.term).neq("status", "draft");
   if (sp.a) q = q.eq("learning_area", sp.a);
   if (sp.s && sp.s in WORK_STATUS) q = q.eq("status", sp.s);
@@ -185,7 +188,7 @@ async function Archive({ sb, sp, terms, selected, reviewer }: { sb: SB; sp: SP; 
     ...rows.map((r) => [bkkDate(r.submitted_at), fullName(r.staff), r.learning_area, r.grade_label, r.subject_code, r.title, WORK_STATUS[r.status].label, bkkDate(r.reviewed_at)])];
   return (
     <>
-      <LinkTabs variant="filter" label="ประเภทงาน" current={k} tabs={(Object.keys(WORK_KINDS) as WorkKind[]).map((x) => ({ id: x, label: WORK_KINDS[x].label, href: `/work?t=all&k=${x}&p=${selected.key}` }))} />
+      <LinkTabs variant="filter" label="ประเภทงาน" current={k} tabs={(SUBMIT_KINDS as readonly WorkKind[]).map((x) => ({ id: x, label: WORK_KINDS[x].label, href: `/work?t=all&k=${x}&p=${selected.key}` }))} />
       <Card>
         <form className="grid grid-cols-2 gap-2 md:grid-cols-6" action={withBase("/work")}>
           <input type="hidden" name="t" value="all" /><input type="hidden" name="k" value={k} />
@@ -229,7 +232,7 @@ type Teacher = StaffName & { id: string; position: string | null; academic_rank:
 
 async function Track({ sb, sp, terms, selected }: { sb: SB; sp: SP; terms: TermOpt[]; selected: TermOpt }) {
   const [{ data: subs }, { data: staff }] = await Promise.all([
-    sb.from("work_submissions").select("staff_id, kind, submitted_at").eq("year", selected.year).eq("term", selected.term).neq("status", "draft").limit(10000),
+    sb.from("work_submissions").select("staff_id, kind, submitted_at").eq("year", selected.year).neq("kind", "training").eq("term", selected.term).neq("status", "draft").limit(10000),
     sb.from("staff").select("id, prefix, first_name, last_name, position, academic_rank, learning_area, saraban_role").eq("active", true).eq("approved", true),
   ]);
   const all = (subs ?? []) as { staff_id: string; kind: WorkKind; submitted_at: string | null }[];
@@ -307,7 +310,7 @@ async function Track({ sb, sp, terms, selected }: { sb: SB; sp: SP; terms: TermO
 }
 
 async function Stats({ sb, terms, selected }: { sb: SB; terms: TermOpt[]; selected: TermOpt }) {
-  const { data } = await sb.from("work_submissions").select("kind, status, learning_area, staff_id, staff:staff!work_submissions_staff_id_fkey(prefix, first_name, last_name, position, academic_rank)")
+  const { data } = await sb.from("work_submissions").select("kind, status, learning_area, staff_id, staff:staff!work_submissions_staff_id_fkey(prefix, first_name, last_name, position, academic_rank)").neq("kind", "training")
     .eq("year", selected.year).eq("term", selected.term).neq("status", "draft").limit(10000);
   const rows = (data ?? []) as unknown as Pick<Row, "kind" | "status" | "learning_area" | "staff_id" | "staff">[];
   const of = (k: WorkKind) => rows.filter((r) => r.kind === k);
@@ -336,7 +339,7 @@ async function Stats({ sb, terms, selected }: { sb: SB; terms: TermOpt[]; select
         <Stat label="บันทึกฯ รอตรวจ" value={count(recs, "pending")} tone="red" />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        {(Object.keys(WORK_KINDS) as WorkKind[]).map((k) => (
+        {(SUBMIT_KINDS as readonly WorkKind[]).map((k) => (
           <Card key={k}>
             <SectionTitle>5 อันดับส่ง{WORK_KINDS[k].label}สูงสุด</SectionTitle>
             {top(k).length ? (

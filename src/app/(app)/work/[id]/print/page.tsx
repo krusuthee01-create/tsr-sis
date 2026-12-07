@@ -3,6 +3,7 @@ import { getSettings, supabaseServer } from "@/lib/supabase/server";
 import { PrintButton } from "@/components/export-button";
 import { formatThaiDate } from "@/lib/thai-date";
 import { fullName, type StaffName } from "../../data";
+import { TrainingReport } from "./training-report";
 
 export const metadata = { title: "บันทึกข้อความขออนุมัติ" };
 
@@ -16,7 +17,16 @@ export default async function PrintWork({ params }: { params: Promise<{ id: stri
     getSettings(),
     sb.from("work_submissions").select("*, staff:staff!work_submissions_staff_id_fkey(prefix, first_name, last_name, position, academic_rank)").eq("id", id).maybeSingle(),
   ]);
-  if (!w || (w.kind !== "lesson_plan" && w.kind !== "teaching_media" && w.kind !== "research")) notFound();
+  if (!w || (w.kind !== "lesson_plan" && w.kind !== "teaching_media" && w.kind !== "research" && w.kind !== "training")) notFound();
+  if (w.kind === "training") {
+    const { data: files } = await sb.from("work_files").select("id, name, drive_file_id, external_url").eq("submission_id", id).order("created_at");
+    return (
+      <div className="mx-auto max-w-[210mm]">
+        <div className="no-print mb-3 flex justify-end"><PrintButton label="พิมพ์ / บันทึกเป็น PDF" /></div>
+        <TrainingReport w={w as never} files={files ?? []} school={settings?.school_name ?? "โรงเรียน"} directorName={w.reviewed_by_name || settings?.director_name || ""} />
+      </div>
+    );
+  }
   const media = w.kind === "teaching_media";
   const research = w.kind === "research";
   const what = media ? "สื่อการจัดการเรียนรู้" : research ? "งานวิจัยในชั้นเรียน" : "แผนการจัดการเรียนรู้";

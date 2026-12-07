@@ -5,9 +5,12 @@ export const WORK_KINDS = {
   post_teaching: { label: "บันทึกหลังสอน", short: "บันทึกฯ", unit: "ครั้ง", color: "#7C3AED" },
   teaching_media: { label: "สื่อการเรียนรู้", short: "สื่อฯ", unit: "ชิ้น", color: "#C2410C" },
   research: { label: "งานวิจัยในชั้นเรียน", short: "วิจัย", unit: "เรื่อง", color: "#0F766E" },
+  training: { label: "รายงานการพัฒนาตนเอง", short: "พัฒนาตนเอง", unit: "รายการ", color: "#0E7490" },
 } as const;
 export type WorkKind = keyof typeof WORK_KINDS;
 export const isWorkKind = (v: unknown): v is WorkKind => typeof v === "string" && v in WORK_KINDS;
+/** งานที่ส่งในเมนู "ส่งแผน / บันทึก / สื่อ / วิจัย" (รายงานการพัฒนาตนเองมีเมนูของตัวเอง) */
+export const SUBMIT_KINDS = ["lesson_plan", "post_teaching", "teaching_media", "research"] as const satisfies readonly WorkKind[];
 
 export const WORK_STATUS = {
   draft: { label: "ยังไม่ส่ง (ร่าง)", tone: "gray" },
@@ -66,6 +69,10 @@ export const QUICK_TEXT: Record<WorkKind, { label: string; field: "strength" | "
     { label: "เห็นควรอนุมัติ เผยแพร่", field: "suggestion", text: "เห็นควรอนุมัติให้ใช้งานวิจัยในชั้นเรียน และเผยแพร่ในคลังวิจัยของโรงเรียน เพื่อเป็นแนวทางพัฒนาการจัดการเรียนรู้" },
     { label: "จุดเด่น: แก้ปัญหาตรงจุด", field: "strength", text: "สภาพปัญหาชัดเจน วิธีการแก้ปัญหาสอดคล้องกับปัญหาของผู้เรียน และมีหลักฐานผลการพัฒนาที่ชัดเจน" },
     { label: "ควรพัฒนา: การวิเคราะห์ผล", field: "development", text: "ควรนำเสนอการวิเคราะห์ข้อมูลและอภิปรายผลให้ชัดเจน พร้อมข้อเสนอแนะในการนำไปใช้" },
+  ],
+  training: [
+    { label: "ทราบ/อนุมัติ", field: "suggestion", text: "ทราบ เห็นควรนำความรู้ที่ได้รับไปประยุกต์ใช้ในการจัดการเรียนรู้และขยายผลให้เพื่อนครู" },
+    { label: "ขยายผลใน PLC", field: "suggestion", text: "ขอให้นำความรู้ไปขยายผลในกิจกรรม PLC ของกลุ่มสาระ และรายงานผลการนำไปใช้" },
   ],
   post_teaching: [
     { label: "ทราบ/เห็นควรนำไปใช้", field: "suggestion", text: "ทราบ/เห็นควรนำไปใช้ในการจัดกิจกรรมการเรียนรู้ต่อไป" },

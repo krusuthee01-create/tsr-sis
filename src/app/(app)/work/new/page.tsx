@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { WORK_KINDS, isWorkKind } from "@/lib/work";
@@ -9,6 +10,7 @@ export const metadata = { title: "ส่งงาน" };
 
 export default async function NewWorkPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
   const sp = await searchParams;
+  if (sp.kind === "training") redirect("/training/new");
   const kind = isWorkKind(sp.kind) ? sp.kind : "lesson_plan";
   const [profile, terms] = await Promise.all([getProfile(), termContext()]);
   const { subjects, area } = await formHelpers(profile?.id ?? "", terms.current.year, terms.current.term);

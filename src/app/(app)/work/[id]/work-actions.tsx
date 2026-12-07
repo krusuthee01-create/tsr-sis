@@ -6,10 +6,10 @@ import { Robot, Trash, UploadSimple } from "@phosphor-icons/react";
 import { Button, Card, SectionTitle } from "@/components/ui";
 import { AI_GEM_URL, QUICK_TEXT, type WorkKind, type WorkStatus } from "@/lib/work";
 import { deleteWork, removeWorkFile, reviewWork } from "../actions";
-import { WORK_ACCEPT, checkWorkFile, uploadWorkFile } from "../upload";
+import { WORK_ACCEPT, checkWorkFile, shrinkPhoto, uploadWorkFile } from "../upload";
 
 /** เจ้าของงาน: แนบไฟล์เพิ่ม/ไฟล์ที่แก้ไข · ลบงาน (deleteOnly = แสดงเฉพาะปุ่มลบ) */
-export function OwnerActions({ id, status, deleteOnly }: { id: string; status: WorkStatus; deleteOnly?: boolean }) {
+export function OwnerActions({ id, status, deleteOnly, training }: { id: string; status: WorkStatus; deleteOnly?: boolean; training?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +22,7 @@ export function OwnerActions({ id, status, deleteOnly }: { id: string; status: W
     try {
       for (let i = 0; i < files.length; i++) {
         setBusy(`กำลังอัปโหลด ${i + 1}/${files.length}…`);
-        await uploadWorkFile(id, files[i]);
+        await uploadWorkFile(id, training ? await shrinkPhoto(files[i]) : files[i]);
       }
       router.refresh();
     } catch (e) {
@@ -37,7 +37,7 @@ export function OwnerActions({ id, status, deleteOnly }: { id: string; status: W
     setBusy("กำลังลบ…");
     const r = await deleteWork(id);
     if (!r.ok) { setBusy(null); return setError(r.error); }
-    router.push("/work");
+    router.push(training ? "/training" : "/work");
     router.refresh();
   }
 
@@ -53,8 +53,8 @@ export function OwnerActions({ id, status, deleteOnly }: { id: string; status: W
     <div className="mt-3 flex flex-col gap-2">
       <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-xl px-4 font-bold text-white ${busy ? "bg-slate-400" : "bg-navy-700 hover:bg-navy-800"}`}>
         <UploadSimple size={20} weight="bold" />
-        {busy ?? (status === "returned" ? "แนบไฟล์ที่แก้ไขแล้ว (ส่งตรวจอีกครั้ง)" : status === "draft" ? "แนบไฟล์และส่งงาน" : "แนบไฟล์เพิ่ม")}
-        <input type="file" accept={WORK_ACCEPT} multiple className="sr-only" disabled={Boolean(busy)} onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
+        {busy ?? (training ? "แนบภาพ / ไฟล์เพิ่ม" : status === "returned" ? "แนบไฟล์ที่แก้ไขแล้ว (ส่งตรวจอีกครั้ง)" : status === "draft" ? "แนบไฟล์และส่งงาน" : "แนบไฟล์เพิ่ม")}
+        <input type="file" accept={WORK_ACCEPT} multiple className="sr-only" aria-label={training ? "แนบภาพหรือไฟล์" : undefined} disabled={Boolean(busy)} onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
       </label>
       {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
     </div>

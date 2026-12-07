@@ -3,6 +3,7 @@ import { withBase } from "@/lib/base-path";
 import { safeMessage } from "@/lib/saraban/book";
 import { MAX_UPLOAD_BYTES } from "@/lib/saraban/types";
 import { attachmentMime } from "@/lib/saraban/attachments";
+import { compressImage } from "@/lib/image-compress";
 import { finalizeWorkUpload } from "./actions";
 
 export const WORK_ACCEPT = ".pdf,.jpg,.jpeg,.png,.doc,.docx";
@@ -28,4 +29,11 @@ export async function uploadWorkFile(submissionId: string, file: File): Promise<
   if (!put?.ok || !pj?.id) throw new Error(`${file.name}: อัปโหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่`);
   const fin = await finalizeWorkUpload(submissionId, pj.id);
   if (!fin.ok) throw new Error(fin.error);
+}
+
+/** ภาพถ่ายจากมือถือ (เกิน 500 KB) ย่อเป็น JPEG ก่อนอัปโหลด — ใช้กับภาพกิจกรรมของรายงานพัฒนาตนเอง */
+export async function shrinkPhoto(file: File): Promise<File> {
+  if (!/\.(jpe?g|png)$/i.test(file.name) || file.size <= 500 * 1024) return file;
+  const blob = await compressImage(file, 450 * 1024).catch(() => null);
+  return blob ? new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" }) : file;
 }

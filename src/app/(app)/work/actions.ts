@@ -9,6 +9,7 @@ import { DriveSetupError, driveFolderId, getFileMeta, trashFile } from "@/lib/sa
 import { knownFolderId } from "@/lib/saraban/drive-folders";
 import { MAX_UPLOAD_BYTES } from "@/lib/saraban/types";
 import { WORK_KINDS, isWorkKind, workFolderSteps, type ImportItem, type LegacyMediaItem, type LegacyResearchItem } from "@/lib/work";
+import type { TrainingImportItem } from "@/lib/training";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export type WorkInput = {
@@ -17,6 +18,9 @@ export type WorkInput = {
   media_type?: string; media_url?: string;
   /** เฉพาะงานวิจัย */
   abstract?: string; tags?: string;
+  /** เฉพาะรายงานการพัฒนาตนเอง (ประเภทกิจกรรมใช้ media_type) */
+  start_date?: string; end_date?: string; hours?: string;
+  doc_no?: string; organizer?: string; format?: string; location?: string; takeaways?: string; benefits?: string; evidence_url?: string;
 };
 
 const thai = (m: string | undefined, fallback: string) => (m && /[฀-๿]/.test(m) ? m : fallback);
@@ -37,6 +41,7 @@ export async function saveWork(id: string | null, input: WorkInput): Promise<Res
   }
   revalidatePath("/work");
   revalidatePath("/library");
+  revalidatePath("/training");
   return { ok: true, id: data, status: (after_?.status as string) ?? "draft" };
 }
 
@@ -124,6 +129,7 @@ export async function deleteWork(id: string): Promise<Result> {
   const files = (data ?? []) as string[];
   if (files.length) after(async () => { for (const f of files) await trashFile(f).catch((e) => console.error("work trash", (e as Error).message)); });
   revalidatePath("/work");
+  revalidatePath("/training");
   return { ok: true };
 }
 
@@ -143,7 +149,19 @@ export async function reviewWork(id: string, status: "approved" | "returned" | "
   revalidatePath("/work");
   revalidatePath("/library");
   revalidatePath("/research");
+  revalidatePath("/training");
   return { ok: true };
+}
+
+/** นำเข้ารายงานการพัฒนาตนเองจาก 2 ระบบเดิม (ตัดรายการซ้ำที่เบราว์เซอร์แล้ว) */
+export async function importTraining(items: TrainingImportItem[]): Promise<Result<{ inserted: number; updated: number }>> {
+  if (!Array.isArray(items) || items.length > 500) return { ok: false, error: "ข้อมูลมากเกินไป (ครั้งละไม่เกิน 500 รายการ)" };
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("training_import", { p: items });
+  if (error) return { ok: false, error: thai(error.message, "นำเข้าไม่สำเร็จ") };
+  revalidatePath("/training");
+  const r = data as { inserted: number; updated: number };
+  return { ok: true, inserted: r.inserted, updated: r.updated };
 }
 
 /** นำเข้าข้อมูลจากระบบ GAS เดิม (ส่งทีละชุดจากเบราว์เซอร์) */

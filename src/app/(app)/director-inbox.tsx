@@ -1,6 +1,6 @@
-// กล่อง "งานที่รอท่าน" บนหน้าแรกของ ผอ.: รวมแผนฯ/บันทึกหลังสอน/สื่อ/วิจัยรอตรวจ คำขอไฟล์วิจัย หนังสือรอพิจารณา และงานที่ครูติดปัญหา/เลยกำหนด
+// กล่อง "งานที่รอท่าน" บนหน้าแรกของ ผอ.: รวมแผนฯ/บันทึกหลังสอน/สื่อ/วิจัย/รายงานพัฒนาตนเองรอตรวจ คำขอไฟล์วิจัย หนังสือรอพิจารณา และงานที่ครูติดปัญหา/เลยกำหนด
 import Link from "next/link";
-import { Books, CaretRight, CheckCircle, ClipboardText, DownloadSimple, EnvelopeSimple, Exam, FileText, NotePencil, Warning } from "@phosphor-icons/react/dist/ssr";
+import { Books, CaretRight, Certificate, CheckCircle, ClipboardText, DownloadSimple, EnvelopeSimple, Exam, FileText, NotePencil, Warning } from "@phosphor-icons/react/dist/ssr";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card } from "@/components/ui";
 import { WORK_KINDS, type WorkKind } from "@/lib/work";
@@ -44,6 +44,7 @@ export async function DirectorInbox({ today }: { today: string }) {
     { href: "/work?t=queue&k=post_teaching", icon: NotePencil, label: "บันทึกหลังสอนรอตรวจ", n: byKind("post_teaching").length, old: oldestDays(byKind("post_teaching")[0]?.submitted_at) },
     { href: "/work?t=queue&k=teaching_media", icon: Books, label: "สื่อการเรียนรู้รอตรวจ", n: media.length, old: oldestDays(media[0]?.submitted_at) },
     { href: "/work?t=queue&k=research", icon: Exam, label: "งานวิจัยรอตรวจ", n: research.length, old: oldestDays(research[0]?.submitted_at) },
+    { href: "/training?t=queue", icon: Certificate, label: "รายงานพัฒนาตนเองรอตรวจ", n: byKind("training").length, old: oldestDays(byKind("training")[0]?.submitted_at) },
     { href: "/work/requests", icon: DownloadSimple, label: "คำขอดาวน์โหลดวิจัย", n: reqRows.length, old: oldestDays(reqRows[0]?.created_at) },
     { href: "/saraban?f=todo", icon: EnvelopeSimple, label: "หนังสือรอพิจารณา", n: bookTotal, old: oldestDays(bookRows.reduce<string | null>((m, b) => (!m || b.received_at < m ? b.received_at : m), null)) },
     { href: "/tasks", icon: ClipboardText, label: "งานติดปัญหา / เลยกำหนด", n: late + blocked, old: null },

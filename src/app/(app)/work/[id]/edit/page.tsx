@@ -16,6 +16,7 @@ export default async function EditWorkPage({ params }: { params: Promise<{ id: s
     sb.from("work_submissions").select("kind, staff_id, status, year, term, learning_area, subject_code, title, grade_label, note, media_type, media_url, abstract, tags").eq("id", id).maybeSingle(),
   ]);
   if (!w || !isWorkKind(w.kind)) notFound();
+  if (w.kind === "training") redirect(`/training/${id}/edit`);
   if (!profile || w.staff_id !== profile.id || w.status === "approved") redirect(`/work/${id}`);
   const { subjects } = await formHelpers(profile.id, w.year, w.term);
   return (

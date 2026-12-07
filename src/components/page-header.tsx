@@ -19,6 +19,7 @@ export const MODULE_COLORS = {
   calendar: "#0E7490",
   worklog: "#4D7C0F",
   work: "#1D4ED8",
+  training: "#0E7490",
 } as const;
 
 /** หัวหน้าจอสีประจำโมดูล พร้อมปุ่มย้อนกลับและปุ่ม ? */
