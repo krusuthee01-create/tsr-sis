@@ -144,7 +144,7 @@ $$;
 
 -- ปีงบประมาณของวันที่ (เริ่ม 1 ต.ค.)
 create or replace function public.pa_fiscal_year(d date) returns integer
-language sql immutable as $$
+language sql immutable set search_path = '' as $$
   select extract(year from d)::int + 543 + case when extract(month from d) >= 10 then 1 else 0 end
 $$;
 
