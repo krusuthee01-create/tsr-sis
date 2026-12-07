@@ -4,7 +4,7 @@ import { ATTENDANCE_URL, PORTAL_URL } from "../lib/portal-links.ts";
 export type NavItem = {
   href: string;
   label: string;
-  icon: "home" | "check" | "subject" | "students" | "rooms" | "staff" | "reports" | "audit" | "settings" | "manual" | "nutrition" | "care" | "grades" | "sar" | "switch" | "timeclock" | "saraban" | "tasks" | "calendar" | "worklog" | "work" | "library" | "research" | "training";
+  icon: "home" | "check" | "subject" | "students" | "rooms" | "staff" | "reports" | "audit" | "settings" | "manual" | "nutrition" | "care" | "grades" | "sar" | "switch" | "timeclock" | "saraban" | "tasks" | "calendar" | "worklog" | "work" | "library" | "research" | "training" | "supervision";
   color: string;
   roles?: string[]; // ไม่ระบุ = ทุกคน
   needsTeaching?: boolean;
@@ -36,6 +36,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/library", label: "คลังสื่อการเรียนรู้", icon: "library", color: "#FDBA74" },
   { href: "/research", label: "คลังวิจัยในชั้นเรียน", icon: "research", color: "#5EEAD4" },
   { href: "/training", label: "พัฒนาตนเอง / อบรม", icon: "training", color: "#67E8F9" },
+  { href: "/supervision", label: "นิเทศภายใน", icon: "supervision", color: "#FDBA74" },
   { href: "/worklog", label: "บันทึกการปฏิบัติงาน", icon: "worklog", color: "#BEF264" },
   { href: "/audit", label: "ประวัติการแก้ไข", icon: "audit", color: "#E2E8F0", roles: ["admin", "executive"] },
   { href: "/settings", label: "ตั้งค่าระบบ", icon: "settings", color: "#E2E8F0", roles: ["admin"] },

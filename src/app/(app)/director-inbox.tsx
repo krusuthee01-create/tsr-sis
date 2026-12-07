@@ -1,6 +1,6 @@
 // กล่อง "งานที่รอท่าน" บนหน้าแรกของ ผอ.: รวมแผนฯ/บันทึกหลังสอน/สื่อ/วิจัย/รายงานพัฒนาตนเองรอตรวจ คำขอไฟล์วิจัย หนังสือรอพิจารณา และงานที่ครูติดปัญหา/เลยกำหนด
 import Link from "next/link";
-import { Books, CaretRight, Certificate, CheckCircle, ClipboardText, DownloadSimple, EnvelopeSimple, Exam, FileText, NotePencil, Warning } from "@phosphor-icons/react/dist/ssr";
+import { Books, CaretRight, Certificate, ChalkboardTeacher, CheckCircle, ClipboardText, DownloadSimple, EnvelopeSimple, Exam, FileText, NotePencil, Warning } from "@phosphor-icons/react/dist/ssr";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card } from "@/components/ui";
 import { WORK_KINDS, type WorkKind } from "@/lib/work";
@@ -14,14 +14,20 @@ const waitedText = (d: number) => (d === 0 ? "ส่งวันนี้" : `�
 
 export async function DirectorInbox({ today }: { today: string }) {
   const sb = await supabaseServer();
-  const [{ data: work }, { data: books }, { data: tasks }, { data: reqs }] = await Promise.all([
+  const { data: meId } = await sb.rpc("my_staff_id");
+  const [{ data: work }, { data: books }, { data: tasks }, { data: reqs }, { data: supQueue }, { data: supMine }] = await Promise.all([
     sb.from("work_submissions")
       .select("id, kind, title, submitted_at, staff:staff!work_submissions_staff_id_fkey(prefix, first_name, last_name)")
       .eq("status", "pending").order("submitted_at", { ascending: true }).limit(500),
     sb.rpc("saraban_list", { p_q: null, p_filter: "todo", p_offset: 0, p_year: null, p_month: null, p_category: null }),
     sb.from("task_assignees").select("status, tasks!inner(due_date, cancelled)").neq("status", "done").eq("tasks.cancelled", false),
     sb.from("research_requests").select("created_at").eq("status", "pending").order("created_at").limit(200),
+    sb.from("supervision_bookings").select("created_at").eq("status", "pending").order("created_at").limit(200),
+    // ผอ. เป็นผู้นิเทศเอง: เอกสารรอตรวจ + ถึงวันนิเทศแล้วแต่ยังไม่ประกาศผล
+    sb.from("supervision_bookings").select("doc_status, obs_date, updated_at").eq("supervisor_id", meId ?? "").eq("status", "confirmed").limit(200),
   ]);
+  const supQ = (supQueue ?? []) as { created_at: string }[];
+  const supTodo = ((supMine ?? []) as { doc_status: string | null; obs_date: string }[]).filter((b) => b.doc_status === "pending" || b.obs_date <= today);
 
   type W = { id: string; kind: WorkKind; title: string; submitted_at: string | null; staff: { prefix: string | null; first_name: string; last_name: string } | null };
   type B = { id: string; year: number; receive_no: number; subject: string; from_org: string; urgency: number; received_at: string; total: number };
@@ -45,6 +51,8 @@ export async function DirectorInbox({ today }: { today: string }) {
     { href: "/work?t=queue&k=teaching_media", icon: Books, label: "สื่อการเรียนรู้รอตรวจ", n: media.length, old: oldestDays(media[0]?.submitted_at) },
     { href: "/work?t=queue&k=research", icon: Exam, label: "งานวิจัยรอตรวจ", n: research.length, old: oldestDays(research[0]?.submitted_at) },
     { href: "/training?t=queue", icon: Certificate, label: "รายงานพัฒนาตนเองรอตรวจ", n: byKind("training").length, old: oldestDays(byKind("training")[0]?.submitted_at) },
+    { href: "/supervision?t=manage&s=queue", icon: ChalkboardTeacher, label: "การจองนิเทศรออนุมัติ", n: supQ.length, old: oldestDays(supQ[0]?.created_at) },
+    { href: "/supervision?t=assigned", icon: ChalkboardTeacher, label: "นิเทศ: รอตรวจ / รอประเมิน", n: supTodo.length, old: null },
     { href: "/work/requests", icon: DownloadSimple, label: "คำขอดาวน์โหลดวิจัย", n: reqRows.length, old: oldestDays(reqRows[0]?.created_at) },
     { href: "/saraban?f=todo", icon: EnvelopeSimple, label: "หนังสือรอพิจารณา", n: bookTotal, old: oldestDays(bookRows.reduce<string | null>((m, b) => (!m || b.received_at < m ? b.received_at : m), null)) },
     { href: "/tasks", icon: ClipboardText, label: "งานติดปัญหา / เลยกำหนด", n: late + blocked, old: null },
