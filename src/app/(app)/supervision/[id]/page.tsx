@@ -223,11 +223,11 @@ function EvaluationView({ e }: { e: EvalRow }) {
       )}
       {e.sections.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[22rem] text-sm">
-            <thead><tr className="border-b text-left text-muted"><th className="py-2">ด้าน</th><th className="py-2 text-right">คะแนน</th><th className="py-2 text-right">ร้อยละ</th></tr></thead>
+          <table className="w-full text-sm">
+            <thead><tr className="border-b text-left text-muted"><th className="py-2">ด้าน</th><th className="whitespace-nowrap py-2 pl-3 text-right">คะแนน</th><th className="whitespace-nowrap py-2 pl-3 text-right">ร้อยละ</th></tr></thead>
             <tbody>
               {e.sections.map((s) => (
-                <tr key={s.topic} className="border-b border-slate-100"><td className="py-2">{s.topic}</td><td className="py-2 text-right">{s.score}/{s.max}</td><td className="py-2 text-right font-semibold">{s.percent ?? "-"}</td></tr>
+                <tr key={s.topic} className="border-b border-slate-100"><td className="py-2">{s.topic}</td><td className="whitespace-nowrap py-2 pl-3 text-right">{s.score}/{s.max}</td><td className="whitespace-nowrap py-2 pl-3 text-right font-semibold">{s.percent ?? "-"}</td></tr>
               ))}
             </tbody>
           </table>

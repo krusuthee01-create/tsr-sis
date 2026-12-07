@@ -25,7 +25,7 @@ export function TrainingTable({ rows, showOwner }: { rows: TrainingRow[]; showOw
             <tr key={r.id}>
               <td className="whitespace-nowrap">{dateRange(r.start_date, r.end_date)}</td>
               {showOwner && <td className="whitespace-nowrap">{fullName(r.staff)}</td>}
-              <td><Link href={`/work/${r.id}`} className="font-semibold text-navy-700 hover:underline">{r.title}</Link>{r.details?.organizer && <div className="text-sm text-muted">{r.details.organizer}</div>}</td>
+              <td className="min-w-[11rem]"><Link href={`/work/${r.id}`} className="font-semibold text-navy-700 hover:underline">{r.title}</Link>{r.details?.organizer && <div className="text-sm text-muted">{r.details.organizer}</div>}</td>
               <td className="whitespace-nowrap">{r.media_type ?? "-"}</td>
               <td className="text-right font-semibold">{fmtHours(r.hours)}</td>
               <td><StatusBadge status={r.status} /></td>
