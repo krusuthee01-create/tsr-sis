@@ -85,11 +85,11 @@ begin
   assert (select count(*) from public.grade_results) = 1, 'ครูคณิตต้องเห็น 1 รายการ';
   assert (select count(*) from public.student_assessments) = 0;
   assert (select count(*) from public.grade_distribution(2569, 1::smallint)) = 1;
-  assert (select students from public.grade_student_counts(2569, 1::smallint) where learning_area is null) = 1;
+  assert (select students from public.grade_student_bands(2569, 1::smallint) where learning_area is null) = 1;
 end $$;
 -- ครูห้องอื่น: ไม่เห็นเลย
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
-do $$ begin assert (select count(*) from public.grade_results) = 0; assert (select count(*) from public.grade_student_counts(2569, 1::smallint)) = 0; end $$;
+do $$ begin assert (select count(*) from public.grade_results) = 0; assert (select count(*) from public.grade_student_bands(2569, 1::smallint)) = 0; end $$;
 select pg_temp.expect_error('select * from public.sar_summary(2569)', 'เฉพาะผู้บริหาร%');
 
 -- งานวิชาการ: สถิติทั้งโรงเรียน และ SAR พร้อมค่าเป้าหมาย
@@ -97,14 +97,18 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 insert into public.sar_targets (year, key, target) values (2569, 'grade3', 70);
 insert into public.national_tests (year, test, subject, school_avg, national_avg) values (2569, 'O-NET', 'ภาษาไทย', 55.5, 50.1);
 do $$
-declare d record; s record;
+declare d record; s record; b record;
 begin
   select * into d from public.grade_distribution(2569, 1::smallint) where code = 'ท16101';
   assert d.n = 2 and d.g4 = 1 and d.r = 1 and d.pct3 = 50, d::text;
   -- จำนวนนักเรียนไม่ซ้ำคน: 3 ผลการเรียน (ท 2 + ค 1) จากนักเรียน 2 คนในห้องเดียว
   assert (select sum(n) from public.grade_distribution(2569, 1::smallint)) = 3;
-  assert (select students from public.grade_student_counts(2569, 1::smallint) where learning_area is null) = 2;
-  assert (select sum(students) from public.grade_student_counts(2569, 1::smallint) where learning_area is not null) = 3;
+  -- รายคนตาม GPA: คนที่ 1 ท 4 + ค 2 (ชั่วโมงเท่ากัน) = 3.00 · คนที่ 2 ได้ ร อย่างเดียว ไม่มี GPA แต่นับว่าติด 0 ร มส
+  select * into b from public.grade_student_bands(2569, 1::smallint) where learning_area is null;
+  assert b.students = 2 and b.with_gpa = 1 and b.b3 = 1 and b.b4 = 0 and b.failing = 1 and b.gpa_sum = 3, b::text;
+  select * into b from public.grade_student_bands(2569, 1::smallint) where learning_area = 'ภาษาไทย';
+  assert b.students = 2 and b.b4 = 1 and b.failing = 1, b::text;
+  assert (select sum(students) from public.grade_student_bands(2569, 1::smallint) where learning_area is not null) = 3;
   select * into s from public.sar_summary(2569) where key = 'grade3';
   -- ท 4, ค 2, ท ร → 1 ใน 3
   assert s.value = 33.33 and s.base = 3 and s.target = 70, s::text;
