@@ -51,6 +51,15 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
 do $$ begin
   update public.calendar_events set place = 'ห้องประชุม' where title = 'ประชุมกลุ่มงาน';
   assert found, 'ผอ. แก้ได้';
+  update public.calendar_events set owner_id = pg_temp.sid('teach2@example.com') where title = 'อบรมเฉพาะ';
+end $$;
+-- ผู้รับผิดชอบ (ครู) แก้รายการของตนได้ แต่ลบไม่ได้
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
+do $$ begin
+  update public.calendar_events set detail = 'เตรียมเอกสาร' where title = 'อบรมเฉพาะ';
+  assert found, 'ผู้รับผิดชอบแก้ได้';
+  delete from public.calendar_events where title = 'อบรมเฉพาะ';
+  assert not found, 'ผู้รับผิดชอบลบไม่ได้';
 end $$;
 
 -- เช็กชื่อ: ผู้จัดขอ QR · ครูสแกนด้วยรหัสถูก/ผิด · ตรวจรัศมี

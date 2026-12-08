@@ -127,7 +127,7 @@ const errors = [];
   console.log("● ปฏิทิน: ธุรการเพิ่มกิจกรรม ครูเห็นแต่แก้ไม่ได้");
   const c = await login(browser, "krusomjai");
   await c.goto(BASE + "/calendar");
-  await c.getByRole("button", { name: /เพิ่มกิจกรรม/ }).click();
+  await c.getByRole("button", { name: /ลงนัด/ }).click();
   await c.fill("#e-title", "ประชุมครูประจำเดือน");
   await c.selectOption("#e-kind", "meeting");
   await c.fill("#e-from", today);
@@ -142,7 +142,7 @@ const errors = [];
   await t.goto(BASE + "/calendar");
   await t.getByText("ประชุมครูประจำเดือน").last().waitFor();
   ok(await t.getByText("เกี่ยวกับท่าน", { exact: true }).last().isVisible(), "ครูเห็นป้าย \"เกี่ยวกับท่าน\"");
-  ok(!(await t.getByRole("button", { name: /เพิ่มกิจกรรม/ }).count()), "ครูไม่มีปุ่มเพิ่มกิจกรรม");
+  ok(!(await t.getByRole("button", { name: /ลงนัด/ }).count()), "ครูไม่มีปุ่มลงนัด");
   await t.screenshot({ path: SHOT + "06-calendar-mobile.png", fullPage: true });
 
   console.log("● บันทึกการปฏิบัติงาน: ครูบันทึก ผอ. เปิดดูของครูได้");

@@ -31,7 +31,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/reports", label: "รายงาน", icon: "reports", color: "#FDE68A" },
   { href: "/saraban", label: "สารบรรณ", icon: "saraban", color: "#FCA5A5" },
   { href: "/tasks", label: "ติดตามงาน", icon: "tasks", color: "#5EEAD4" },
-  { href: "/calendar", label: "ปฏิทินโรงเรียน", icon: "calendar", color: "#67E8F9" },
+  { href: "/calendar", label: "ปฏิทิน / ตารางงาน", icon: "calendar", color: "#67E8F9" },
   { href: "/work", label: "ส่งแผน / บันทึก / สื่อ / วิจัย", icon: "work", color: "#93C5FD" },
   { href: "/library", label: "คลังสื่อการเรียนรู้", icon: "library", color: "#FDBA74" },
   { href: "/research", label: "คลังวิจัยในชั้นเรียน", icon: "research", color: "#5EEAD4" },

@@ -13,6 +13,8 @@ export const EVENT_KIND: Record<string, { label: string; bg: string; fg: string 
   activity: { label: "กิจกรรม", bg: "#EDE9FE", fg: "#5B21B6" },
   meeting: { label: "ประชุม", bg: "#E0F2FE", fg: "#075985" },
   duty: { label: "เวร", bg: "#FEF3C7", fg: "#92400E" },
+  official: { label: "ไปราชการ", bg: "#E0E7FF", fg: "#3730A3" },
+  training: { label: "อบรม", bg: "#CCFBF1", fg: "#115E59" },
   deadline: { label: "กำหนดส่ง", bg: "#FFE4E6", fg: "#9F1239" },
   holiday: { label: "วันหยุด", bg: "#DCFCE7", fg: "#166534" },
 };

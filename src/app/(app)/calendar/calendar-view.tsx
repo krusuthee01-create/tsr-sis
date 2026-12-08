@@ -1,23 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { CaretLeft, CaretRight, Plus, MapPin, Clock } from "@phosphor-icons/react";
-import { Button, Card, Field } from "@/components/ui";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { useState } from "react";
+import { CaretLeft, CaretRight, Plus, MapPin, Clock, CaretRight as Go, FileText, QrCode } from "@phosphor-icons/react";
+import { Button, Card, LinkButton } from "@/components/ui";
 import { THAI_MONTHS, formatThaiDate, addDays, weekdayOf, monthRange } from "@/lib/thai-date";
 import { EVENT_KIND } from "@/lib/tasks";
-import { ThaiDateInput } from "@/components/thai-date-input";
+import { EventDialog, type EditableEvent } from "./event-dialog";
+import { IcsButton } from "./ics-button";
 
 export type CalEvent = {
   id: string; title: string; detail: string | null; kind: string; starts_on: string; ends_on: string;
   start_time: string | null; end_time: string | null; place: string | null; group_id: number | null; staff_ids: string[];
-  source: "event" | "holiday" | "task"; href?: string;
+  source: "event" | "holiday" | "task"; href?: string; urgent?: boolean; checkin?: boolean; owner_id?: string | null;
 };
 type Opt = { id: string; name: string };
 
-const input = "min-h-[2.875rem] w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3 text-base";
 const WD = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 
 function shiftMonth(ym: string, n: number) {
@@ -26,12 +24,15 @@ function shiftMonth(ym: string, n: number) {
   return d.toISOString().slice(0, 7);
 }
 
-export function CalendarView({ ym, today, events, canEdit, myId, groups, staff }: {
-  ym: string; today: string; events: CalEvent[]; canEdit: boolean; myId: string; groups: { id: number; name: string }[]; staff: Opt[];
+export function CalendarView({ ym, today, events: allEvents, canCreate, myId, groups, staff }: {
+  ym: string; today: string; events: CalEvent[]; canCreate: boolean; myId: string; groups: { id: number; name: string }[]; staff: Opt[];
 }) {
+  const [mineOnly, setMineOnly] = useState(false);
+  const isMine = (e: CalEvent) => e.source !== "event" || e.staff_ids.length === 0 || e.staff_ids.includes(myId) || e.owner_id === myId;
+  const events = mineOnly ? allEvents.filter((e) => e.kind !== "holiday" && isMine(e)) : allEvents;
   const [y, m] = ym.split("-").map(Number);
   const { from, to } = monthRange(y, m);
-  const [editing, setEditing] = useState<Partial<CalEvent> | null>(null);
+  const [editing, setEditing] = useState<EditableEvent | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const cells: (string | null)[] = [...Array(weekdayOf(from)).fill(null)];
   for (let d = from; d <= to; d = addDays(d, 1)) cells.push(d);
@@ -47,10 +48,15 @@ export function CalendarView({ ym, today, events, canEdit, myId, groups, staff }
         <Link href={`/calendar?m=${shiftMonth(ym, 1)}`} aria-label="เดือนถัดไป" className="flex size-11 items-center justify-center rounded-xl border border-slate-300 bg-white"><CaretRight size={20} /></Link>
         {ym !== today.slice(0, 7) && <Link href="/calendar" className="text-sm font-semibold text-navy-700 underline">เดือนนี้</Link>}
         <div className="flex-1" />
-        {canEdit && <Button onClick={() => setEditing({ kind: "activity", starts_on: day ?? today, ends_on: day ?? today, staff_ids: [] })}><Plus size={20} weight="bold" /> เพิ่มกิจกรรม</Button>}
+        <IcsButton />
+        <LinkButton href={`/calendar/report?from=${from}&to=${to}`} variant="secondary"><FileText size={20} weight="bold" /> รายงาน</LinkButton>
+        {canCreate && <Button onClick={() => setEditing({ kind: "meeting", starts_on: day ?? today, ends_on: day ?? today, staff_ids: [] })}><Plus size={20} weight="bold" /> ลงนัด</Button>}
       </div>
 
-      <div className="flex flex-wrap gap-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <label className="mr-2 flex min-h-9 cursor-pointer items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" className="size-5 accent-navy-700" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} /> เฉพาะของฉัน
+        </label>
         {Object.entries(EVENT_KIND).map(([k, v]) => <span key={k} className="rounded-full px-2 py-0.5 font-bold" style={{ background: v.bg, color: v.fg }}>{v.label}</span>)}
       </div>
 
@@ -90,11 +96,14 @@ export function CalendarView({ ym, today, events, canEdit, myId, groups, staff }
         <ul className="flex flex-col gap-2">
           {agenda.map((e) => {
             const k = EVENT_KIND[e.kind] ?? EVENT_KIND.activity;
-            const mine = e.staff_ids.includes(myId);
+            const mine = e.staff_ids.includes(myId) || e.owner_id === myId;
+            const href = e.href ?? (e.source === "event" ? `/calendar/${e.id}` : undefined);
             const body = (
               <>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: k.bg, color: k.fg }}>{k.label}</span>
+                  {e.urgent && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">ด่วน</span>}
+                  {e.checkin && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700"><QrCode size={12} weight="bold" />เช็กชื่อ</span>}
                   {mine && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">เกี่ยวกับท่าน</span>}
                   <span className="font-semibold">{e.title}</span>
                 </div>
@@ -109,101 +118,15 @@ export function CalendarView({ ym, today, events, canEdit, myId, groups, staff }
               </>
             );
             return (
-              <li key={e.id} className="rounded-xl border border-line p-3">
-                {e.href ? <Link href={e.href} className="block hover:underline">{body}</Link> : body}
-                {canEdit && e.source === "event" && <Button size="sm" variant="ghost" className="mt-1" onClick={() => setEditing(e)}>แก้ไข</Button>}
+              <li key={e.id} className={`rounded-xl border p-3 ${e.urgent ? "border-red-300 bg-red-50/40" : "border-line"}`}>
+                {href ? <Link href={href} className="flex items-center gap-2 hover:[&_.t]:underline"><span className="t min-w-0 flex-1">{body}</span><Go size={18} className="shrink-0 text-muted" /></Link> : body}
               </li>
             );
           })}
         </ul>
       </Card>
 
-      {editing && <EventDialog ev={editing} groups={groups} staff={staff} myId={myId} onClose={() => setEditing(null)} />}
+      {editing && <EventDialog ev={editing} groups={groups} staff={staff} onClose={() => setEditing(null)} />}
     </>
-  );
-}
-
-function EventDialog({ ev, groups, staff, myId, onClose }: { ev: Partial<CalEvent>; groups: { id: number; name: string }[]; staff: Opt[]; myId: string; onClose: () => void }) {
-  const router = useRouter();
-  const [f, setF] = useState<Partial<CalEvent>>(ev);
-  const [q, setQ] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const ref = useRef<HTMLDialogElement>(null);
-  const set = (p: Partial<CalEvent>) => setF((x) => ({ ...x, ...p }));
-  const ids = f.staff_ids ?? [];
-
-  function save() {
-    setErr(null);
-    if (!f.title?.trim()) return setErr("กรุณาใส่ชื่อกิจกรรม");
-    if (!f.starts_on || !f.ends_on || f.ends_on < f.starts_on) return setErr("วันที่สิ้นสุดต้องไม่ก่อนวันเริ่ม");
-    const row = {
-      title: f.title.trim(), detail: f.detail?.trim() || null, kind: f.kind ?? "activity", starts_on: f.starts_on, ends_on: f.ends_on,
-      start_time: f.start_time || null, end_time: f.end_time || null, place: f.place?.trim() || null, group_id: f.group_id ?? null, staff_ids: ids,
-    };
-    start(async () => {
-      const sb = supabaseBrowser();
-      const { error } = f.id ? await sb.from("calendar_events").update(row).eq("id", f.id) : await sb.from("calendar_events").insert({ ...row, created_by: myId });
-      if (error) return setErr("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");
-      onClose(); router.refresh();
-    });
-  }
-  function remove() {
-    if (!f.id || !confirm("ลบกิจกรรมนี้?")) return;
-    start(async () => {
-      const { error } = await supabaseBrowser().from("calendar_events").delete().eq("id", f.id!);
-      if (error) return setErr("ลบไม่สำเร็จ");
-      onClose(); router.refresh();
-    });
-  }
-
-  return (
-    <dialog ref={(el) => { ref.current = el; if (el && !el.open) el.showModal(); }} onClose={onClose} aria-label={f.id ? "แก้ไขกิจกรรม" : "เพิ่มกิจกรรม"}
-      className="m-auto w-[min(40rem,calc(100vw-2rem))] rounded-3xl p-0 shadow-2xl backdrop:bg-slate-900/40">
-      <div className="flex max-h-[85vh] flex-col gap-3 overflow-y-auto p-5">
-        <h2 className="text-xl font-semibold">{f.id ? "แก้ไขกิจกรรม" : "เพิ่มกิจกรรม"}</h2>
-        <Field label="ชื่อกิจกรรม" htmlFor="e-title" required><input id="e-title" className={input} maxLength={200} value={f.title ?? ""} onChange={(e) => set({ title: e.target.value })} /></Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="ประเภท" htmlFor="e-kind">
-            <select id="e-kind" className={input} value={f.kind} onChange={(e) => set({ kind: e.target.value })}>
-              {Object.entries(EVENT_KIND).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
-          </Field>
-          <Field label="ฝ่ายที่รับผิดชอบ" htmlFor="e-group">
-            <select id="e-group" className={input} value={f.group_id ?? ""} onChange={(e) => set({ group_id: e.target.value ? Number(e.target.value) : null })}>
-              <option value="">— ไม่ระบุ —</option>
-              {groups.map((g) => <option key={g.id} value={g.id}>ฝ่าย{g.name}</option>)}
-            </select>
-          </Field>
-          <Field label="วันเริ่ม" htmlFor="e-from" required><ThaiDateInput id="e-from" value={f.starts_on ?? ""} onChange={(d) => set({ starts_on: d, ends_on: !f.ends_on || f.ends_on < d ? d : f.ends_on })} /></Field>
-          <Field label="วันสิ้นสุด" htmlFor="e-to" required><ThaiDateInput id="e-to" value={f.ends_on ?? ""} min={f.starts_on ?? undefined} onChange={(d) => set({ ends_on: d })} /></Field>
-          <Field label="เวลาเริ่ม" htmlFor="e-st"><input id="e-st" type="time" className={input} value={f.start_time?.slice(0, 5) ?? ""} onChange={(e) => set({ start_time: e.target.value })} /></Field>
-          <Field label="เวลาสิ้นสุด" htmlFor="e-et"><input id="e-et" type="time" className={input} value={f.end_time?.slice(0, 5) ?? ""} onChange={(e) => set({ end_time: e.target.value })} /></Field>
-        </div>
-        <Field label="สถานที่" htmlFor="e-place"><input id="e-place" className={input} value={f.place ?? ""} onChange={(e) => set({ place: e.target.value })} /></Field>
-        <Field label="รายละเอียด" htmlFor="e-detail"><textarea id="e-detail" rows={3} className={`${input} py-2`} value={f.detail ?? ""} onChange={(e) => set({ detail: e.target.value })} /></Field>
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-semibold">ผู้เกี่ยวข้อง / ผู้อยู่เวร <span className="font-normal text-muted">(ไม่เลือก = ทุกคน)</span></legend>
-          <div className="flex flex-wrap gap-1.5">
-            {ids.map((id) => <button key={id} type="button" className="rounded-full bg-cyan-700 px-2.5 py-1 text-sm font-semibold text-white" onClick={() => set({ staff_ids: ids.filter((x) => x !== id) })}>{staff.find((s) => s.id === id)?.name} ✕</button>)}
-          </div>
-          <input aria-label="ค้นหาครู" className={input} placeholder="ค้นหาชื่อครูเพื่อเพิ่ม" value={q} onChange={(e) => setQ(e.target.value)} />
-          {q.trim() && (
-            <div className="flex max-h-40 flex-col overflow-y-auto rounded-xl border border-line">
-              {staff.filter((s) => !ids.includes(s.id) && s.name.replace(/\s/g, "").includes(q.replace(/\s/g, ""))).slice(0, 20).map((s) => (
-                <button key={s.id} type="button" className="px-3 py-2 text-left hover:bg-slate-50" onClick={() => { set({ staff_ids: [...ids, s.id] }); setQ(""); }}>{s.name}</button>
-              ))}
-            </div>
-          )}
-        </fieldset>
-        {err && <p role="alert" className="font-medium text-red-700">{err}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={save} disabled={pending}>{pending ? "กำลังบันทึก…" : "บันทึก"}</Button>
-          <Button variant="ghost" onClick={() => ref.current?.close()}>ปิด</Button>
-          <div className="flex-1" />
-          {f.id && <Button variant="ghost" className="text-red-700" onClick={remove} disabled={pending}>ลบ</Button>}
-        </div>
-      </div>
-    </dialog>
   );
 }

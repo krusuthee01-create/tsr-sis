@@ -90,9 +90,12 @@ drop policy if exists calendar_insert on public.calendar_events;
 create policy calendar_insert on public.calendar_events for insert to authenticated
   with check ((select public.can_create_event()));
 drop policy if exists calendar_update on public.calendar_events;
+-- แก้ไข: ผอ./ธุรการ/ผู้ดูแล ทุกรายการ · ผู้สร้าง (ที่ยังมีสิทธิ์ลงนัด) · ผู้รับผิดชอบ (ผู้จัด แนบไฟล์/แก้รายละเอียดได้)
 create policy calendar_update on public.calendar_events for update to authenticated
-  using ((select public.can_manage_all_events()) or (created_by = (select public.my_staff_id()) and (select public.can_create_event())))
-  with check ((select public.can_manage_all_events()) or (created_by = (select public.my_staff_id()) and (select public.can_create_event())));
+  using ((select public.can_manage_all_events()) or (created_by = (select public.my_staff_id()) and (select public.can_create_event()))
+    or owner_id = (select public.my_staff_id()))
+  with check ((select public.can_manage_all_events()) or (created_by = (select public.my_staff_id()) and (select public.can_create_event()))
+    or owner_id = (select public.my_staff_id()));
 drop policy if exists calendar_delete on public.calendar_events;
 create policy calendar_delete on public.calendar_events for delete to authenticated
   using ((select public.can_manage_all_events()) or (created_by = (select public.my_staff_id()) and (select public.can_create_event())));

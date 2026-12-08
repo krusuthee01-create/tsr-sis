@@ -5,6 +5,8 @@ import { formatThaiDate, todayISO, addDays, formatTime } from "@/lib/thai-date";
 import { classroomName, fullName, shortPrefix } from "@/lib/domain";
 import { Card, Badge, SectionTitle, EmptyState, LinkButton } from "@/components/ui";
 import { HelpButton } from "@/components/help";
+import { EVENT_KIND } from "@/lib/tasks";
+import { CalendarCheck, MapPin } from "@phosphor-icons/react/dist/ssr";
 import { DirectorInbox } from "./director-inbox";
 
 type Progress = {
@@ -85,6 +87,8 @@ export default async function HomePage() {
           </Link>
         );
       })}
+
+      <MyScheduleToday staffId={profile?.id ?? ""} today={today} />
 
       <WorkAlerts staffId={profile?.id ?? ""} today={today} />
 
@@ -273,4 +277,46 @@ async function careFollowups(sb: Awaited<ReturnType<typeof supabaseServer>>, roo
     .sort((a, b) => b.overall - a.overall)
     .slice(0, 10)
     .map((r) => ({ student_id: r.student_id, overall: r.overall, last: last.get(r.student_id) ?? null, name: fullName(r.students, true) }));
+}
+
+/** ตารางงานวันนี้ของฉัน: นัดหมาย/ประชุม/อบรม/ไปราชการ/เวร ที่เกี่ยวกับท่าน (รายการถึงทุกคนรวมด้วย) */
+async function MyScheduleToday({ staffId, today }: { staffId: string; today: string }) {
+  if (!staffId) return null;
+  const sb = await supabaseServer();
+  const { data } = await sb.from("calendar_events")
+    .select("id, title, kind, start_time, end_time, place, urgent, checkin, staff_ids, owner_id")
+    .lte("starts_on", today).gte("ends_on", today).neq("kind", "holiday")
+    .order("start_time", { ascending: true, nullsFirst: true }).limit(30);
+  const list = ((data ?? []) as { id: string; title: string; kind: string; start_time: string | null; end_time: string | null; place: string | null; urgent: boolean; checkin: boolean; staff_ids: string[]; owner_id: string | null }[])
+    .filter((e) => !e.staff_ids.length || e.staff_ids.includes(staffId) || e.owner_id === staffId);
+  if (!list.length) return null;
+  return (
+    <Card className="bg-violet-50">
+      <div className="mb-2 flex items-center gap-2">
+        <CalendarCheck size={26} weight="duotone" className="text-violet-700" />
+        <SectionTitle>ตารางงานวันนี้ของฉัน</SectionTitle>
+      </div>
+      <ul className="flex flex-col gap-2">
+        {list.map((e) => {
+          const k = EVENT_KIND[e.kind] ?? EVENT_KIND.activity;
+          return (
+            <li key={e.id}>
+              <Link href={`/calendar/${e.id}`} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 hover:bg-violet-100/50">
+                <span className="w-14 shrink-0 text-center font-bold text-violet-900">{e.start_time ? e.start_time.slice(0, 5) : "ทั้งวัน"}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: k.bg, color: k.fg }}>{k.label}</span>
+                    {e.urgent && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">ด่วน</span>}
+                    <span className="font-semibold">{e.title}</span>
+                  </span>
+                  {(e.place || e.checkin) && <span className="mt-0.5 flex items-center gap-1 text-sm text-muted">{e.place && <><MapPin size={14} />{e.place}</>}{e.checkin && <span>{e.place ? " · " : ""}มีเช็กชื่อด้วย QR</span>}</span>}
+                </span>
+                <CaretRight size={20} className="text-violet-700" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
 }
