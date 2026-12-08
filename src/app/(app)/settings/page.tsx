@@ -9,6 +9,7 @@ import { SchoolForm, YearsEditor, TermsEditor, HolidaysEditor, PeriodsEditor, Su
 import { GrowthRefEditor } from "./growth-ref-editor";
 import { CareCriteria } from "./care-criteria";
 import { LegacyImport } from "./legacy-import";
+import { SchoolLocation } from "./school-location";
 
 export const metadata = { title: "ตั้งค่าระบบ" };
 
@@ -35,7 +36,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <PageHeader title="ตั้งค่าระบบ" module="system" help="settings" />
       <div className="mb-3"><LinkTabs tabs={tabs} current={tab} /></div>
       {tab === "overview" && <Overview />}
-      {tab === "school" && settings && <Card><SchoolForm initial={settings} /></Card>}
+      {tab === "school" && settings && <div className="flex flex-col gap-3">
+        <Card><SchoolForm initial={settings} /></Card>
+        <Card id="school-location"><SchoolLocation lat={settings.school_lat ?? null} lng={settings.school_lng ?? null} accuracy={settings.school_loc_accuracy_m ?? null}
+          source={settings.school_loc_source ?? null} updatedAt={settings.school_loc_updated_at ?? null} /></Card>
+      </div>}
       {tab === "calendar" && <Calendar year={year} currentYear={settings?.current_year ?? null} />}
       {tab === "periods" && <Periods />}
       {tab === "subjects" && <Subjects />}

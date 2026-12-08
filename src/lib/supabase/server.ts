@@ -73,6 +73,11 @@ export const getSettings = cache(async () => {
     sdq_cutoffs?: Record<string, Record<string, number[]>>;
     eq_ranges?: Record<string, Record<string, number[]>>;
     screening_rules?: Record<string, number>;
+    school_lat?: number | null;
+    school_lng?: number | null;
+    school_loc_accuracy_m?: number | null;
+    school_loc_source?: string | null;
+    school_loc_updated_at?: string | null;
   };
 });
 

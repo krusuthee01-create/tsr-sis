@@ -9,10 +9,11 @@ import { compressImage as compress } from "@/lib/image-compress";
 import { Card, SectionTitle } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { ThaiDateInput } from "@/components/thai-date-input";
+import { ACCURACY_WARN_M, directionsUrl, distanceM, formatAccuracy, formatDistance, geoErrorText } from "@/lib/geo";
 
 export type Visit = {
   id: string | null; visit_date: string; data: VisitData; household_size: number | null; monthly_income: number | null;
-  latitude: number | null; longitude: number | null; photos: { path: string; url: string }[];
+  latitude: number | null; longitude: number | null; accuracy_m: number | null; photos: { path: string; url: string }[];
 };
 
 const MAX_PHOTOS = 3;
@@ -57,8 +58,9 @@ function Text({ label, value, onChange, area, ...rest }: { label: string; value?
   );
 }
 
-export function VisitForm({ studentId, classroomId, year, visitorId, initial, backHref }: {
+export function VisitForm({ studentId, classroomId, year, visitorId, initial, backHref, home: initialHome }: {
   studentId: string; classroomId: number; year: number; visitorId: string | null; initial: Visit; backHref: string;
+  home: { lat: number; lng: number } | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -68,6 +70,9 @@ export function VisitForm({ studentId, classroomId, year, visitorId, initial, ba
   const [removed, setRemoved] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [home, setHome] = useState(initialHome);
+  const [useAsHome, setUseAsHome] = useState(true);
+  const [movingHome, setMovingHome] = useState(false);
   const set = <K extends keyof VisitData>(k: K, val: VisitData[K]) => setD((x) => ({ ...x, [k]: val }));
   const keptPhotos = v.photos.filter((p) => !removed.includes(p.path));
   const photoCount = keptPhotos.length + newPhotos.length;
@@ -77,9 +82,14 @@ export function VisitForm({ studentId, classroomId, year, visitorId, initial, ba
     if (!navigator.geolocation) return toast("อุปกรณ์นี้ไม่รองรับการระบุตำแหน่ง", "error");
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (p) => { setLocating(false); setV((x) => ({ ...x, latitude: +p.coords.latitude.toFixed(6), longitude: +p.coords.longitude.toFixed(6) })); toast("บันทึกตำแหน่งแล้ว"); },
-      () => { setLocating(false); toast("ระบุตำแหน่งไม่ได้ กรุณาอนุญาตการเข้าถึงตำแหน่ง แล้วลองใหม่", "error"); },
-      { enableHighAccuracy: true, timeout: 15000 },
+      (p) => {
+        setLocating(false);
+        const acc = Math.round(p.coords.accuracy * 10) / 10;
+        setV((x) => ({ ...x, latitude: +p.coords.latitude.toFixed(6), longitude: +p.coords.longitude.toFixed(6), accuracy_m: acc }));
+        toast(`ได้ตำแหน่งแล้ว ${formatAccuracy(acc)} (จะบันทึกเมื่อกดบันทึกการเยี่ยมบ้าน)`);
+      },
+      (e) => { setLocating(false); toast(geoErrorText(e.code), "error"); },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   }
 
@@ -111,12 +121,17 @@ export function VisitForm({ studentId, classroomId, year, visitorId, initial, ba
       const row = {
         student_id: studentId, year, classroom_id: classroomId, visit_date: v.visit_date, visitor_id: visitorId, data: d,
         household_size: v.household_size, monthly_income: v.monthly_income, safety_risk: (d.risks?.length ?? 0) > 0,
-        latitude: v.latitude, longitude: v.longitude, photos: [...keptPhotos.map((p) => p.path), ...uploaded],
+        latitude: v.latitude, longitude: v.longitude, accuracy_m: v.accuracy_m, photos: [...keptPhotos.map((p) => p.path), ...uploaded],
       };
       const { error } = v.id ? await sb.from("home_visits").update(row).eq("id", v.id) : await sb.from("home_visits").insert(row);
       if (error) throw new Error(error.message);
       if (removed.length) await sb.storage.from("home-visits").remove(removed);
       toast("บันทึกการเยี่ยมบ้านแล้ว");
+      // ยังไม่มีหมุดบ้าน: ใช้ตำแหน่งขณะเยี่ยมเป็นตำแหน่งบ้าน (ครูเลือกเอง)
+      if (!home && useAsHome && v.latitude != null && v.longitude != null) {
+        const { error: he } = await sb.rpc("home_set", { p_student: studentId, p_lat: v.latitude, p_lng: v.longitude, p_accuracy: v.accuracy_m, p_source: "visit" });
+        if (he) toast(`ปักหมุดบ้านไม่สำเร็จ: ${he.message}`, "error"); else toast("ปักหมุดบ้านจากตำแหน่งที่เยี่ยมแล้ว");
+      }
       router.push(backHref);
       router.refresh();
     } catch (e) {
@@ -137,10 +152,33 @@ export function VisitForm({ studentId, classroomId, year, visitorId, initial, ba
             <button type="button" onClick={locate} disabled={locating} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border-[1.5px] border-pink-600 bg-white font-bold text-pink-700">
               <MapPin size={22} weight="duotone" />{locating ? "กำลังหาตำแหน่ง…" : v.latitude ? "ระบุตำแหน่งใหม่" : "ระบุตำแหน่งปัจจุบัน"}
             </button>
-            {v.latitude && v.longitude && (
-              <a className="text-sm font-normal text-sky-700 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${v.latitude},${v.longitude}`}>
-                {v.latitude}, {v.longitude} · เปิดแผนที่
-              </a>
+            {v.latitude != null && v.longitude != null && (
+              <div className="flex flex-col gap-1.5 font-normal">
+                <a className="text-sm text-sky-700 underline" target="_blank" rel="noreferrer" href={directionsUrl({ lat: v.latitude, lng: v.longitude })}>
+                  {v.latitude}, {v.longitude}{v.accuracy_m != null ? ` · ความแม่นยำ ${formatAccuracy(v.accuracy_m)}` : ""} · เปิดแผนที่
+                </a>
+                {v.accuracy_m != null && v.accuracy_m > ACCURACY_WARN_M && (
+                  <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">ตำแหน่งอาจคลาดเคลื่อน ลองออกไปที่โล่งแล้วกด &quot;ระบุตำแหน่งใหม่&quot;</p>
+                )}
+                {!home ? (
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input type="checkbox" className="size-5 accent-pink-600" checked={useAsHome} onChange={(e) => setUseAsHome(e.target.checked)} />
+                    ใช้ตำแหน่งนี้เป็นตำแหน่งบ้านของนักเรียนด้วย (ปักหมุดบนแผนที่บ้าน)
+                  </label>
+                ) : (
+                  <p className="text-sm text-muted">
+                    ห่างจากหมุดบ้าน {formatDistance(distanceM(home, { lat: v.latitude, lng: v.longitude }))} (ระยะเส้นตรง){" "}
+                    <button type="button" disabled={movingHome} className="min-h-11 font-semibold text-pink-700 underline" onClick={async () => {
+                      if (!confirm("ย้ายหมุดบ้านมาที่ตำแหน่งนี้?")) return;
+                      setMovingHome(true);
+                      const { error } = await supabaseBrowser().rpc("home_set", { p_student: studentId, p_lat: v.latitude, p_lng: v.longitude, p_accuracy: v.accuracy_m, p_source: "visit" });
+                      setMovingHome(false);
+                      if (error) toast(`ย้ายหมุดไม่สำเร็จ: ${error.message}`, "error");
+                      else { setHome({ lat: v.latitude!, lng: v.longitude! }); toast("ย้ายหมุดบ้านแล้ว"); }
+                    }}>ย้ายหมุดบ้านมาที่นี่</button>
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </div>

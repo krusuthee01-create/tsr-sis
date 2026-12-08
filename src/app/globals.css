@@ -144,3 +144,16 @@ textarea.field-input {
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* แผนที่บ้านนักเรียน (Leaflet) */
+.tsr-pin { background: none; border: 0; }
+.tsr-cluster {
+  display: flex; width: 44px; height: 44px; align-items: center; justify-content: center;
+  border-radius: 9999px; background: #1E3A8A; color: #fff; font-weight: 700; font-size: 15px;
+  border: 3px solid #fff; box-shadow: 0 2px 6px rgba(15, 23, 42, .35);
+}
+.tsr-cluster-follow { box-shadow: 0 0 0 3px #DC2626, 0 2px 6px rgba(15, 23, 42, .35); }
+.tsr-tip { font-family: inherit; font-weight: 600; font-size: 12px; padding: 2px 6px; }
+.leaflet-container { font-family: inherit; }
+.leaflet-control-attribution { font-size: 11px; }
+@media print { .leaflet-control-container { display: none; } }

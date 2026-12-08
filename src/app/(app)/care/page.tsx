@@ -8,6 +8,7 @@ import { classroomName, fullName, gradeSort } from "@/lib/domain";
 import { formatThaiDate, todayISO, addDays } from "@/lib/thai-date";
 import { DOMAINS, LEVELS, INFORMANTS } from "@/lib/care";
 import { ScreeningSheet, type SuggestionRow } from "./screening-sheet";
+import { HomeMapView, type HomeRow } from "@/components/home-map/home-map-view";
 
 export const metadata = { title: "ดูแลช่วยเหลือนักเรียน" };
 type SP = { tab?: string; c?: string; t?: string };
@@ -29,7 +30,7 @@ export default async function CarePage({ searchParams }: { searchParams: Promise
   }
 
   const classroom = classrooms.find((c) => String(c.id) === sp.c) ?? classrooms.find((c) => myRooms.includes(c.id)) ?? classrooms[0];
-  const tab = ["screening", "assess", "visits", "followup"].includes(sp.tab ?? "") ? sp.tab! : leader ? "overview" : "screening";
+  const tab = ["screening", "assess", "visits", "map", "followup"].includes(sp.tab ?? "") ? sp.tab! : leader ? "overview" : "screening";
   const term = sp.t === "2" ? 2 : 1;
   const q = (t: string) => `/care?tab=${t}&c=${classroom.id}`;
   const tabs = [
@@ -37,6 +38,7 @@ export default async function CarePage({ searchParams }: { searchParams: Promise
     { id: "screening", label: "คัดกรอง", href: q("screening") },
     { id: "assess", label: "SDQ / EQ", href: q("assess") },
     { id: "visits", label: "เยี่ยมบ้าน", href: q("visits") },
+    { id: "map", label: "แผนที่บ้าน", href: q("map") },
     { id: "followup", label: "ติดตาม/ช่วยเหลือ", href: q("followup") },
   ];
 
@@ -56,9 +58,18 @@ export default async function CarePage({ searchParams }: { searchParams: Promise
       {tab === "screening" && <Screening classroomId={classroom.id} room={classroomName(classroom)} canEdit={can(profile, "admin", "guidance") || myRooms.includes(classroom.id)} />}
       {tab === "assess" && <Assess classroomId={classroom.id} year={year} term={term} />}
       {tab === "visits" && <Visits classroomId={classroom.id} year={year} />}
+      {tab === "map" && <HomeMap classroomId={classroom.id} room={classroomName(classroom)} isAdmin={can(profile, "admin")}
+        school={settings?.school_lat != null && settings?.school_lng != null ? { lat: Number(settings.school_lat), lng: Number(settings.school_lng) } : null} />}
       {tab === "followup" && <Followup classroomId={classroom.id} days={Number(settings?.screening_rules?.followup_days ?? 14)} />}
     </div>
   );
+}
+
+async function HomeMap({ classroomId, room, isAdmin, school }: { classroomId: number; room: string; isAdmin: boolean; school: { lat: number; lng: number } | null }) {
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("home_map", { p_classrooms: [classroomId] });
+  if (error) return <EmptyState title="เปิดแผนที่บ้านไม่ได้">{error.message}</EmptyState>;
+  return <HomeMapView key={classroomId} rows={(data ?? []) as HomeRow[]} school={school} isAdmin={isAdmin} roomName={room} />;
 }
 
 type O = { classroom_id: number; grade: string; room: number; students: number; screened: number; risk: number; problem: number; visited: number; sdq_done: number; needs_action: number };
@@ -68,10 +79,12 @@ async function Overview() {
   const { data, error } = await sb.rpc("care_overview");
   if (error) return <EmptyState title="ดูภาพรวมไม่ได้">{error.message}</EmptyState>;
   const rows = (data ?? []) as O[];
+  const { data: homes } = await sb.rpc("home_summary", { p_classrooms: rows.map((r) => r.classroom_id) });
+  const pinned = new Map(((homes ?? []) as { classroom_id: number; pinned: number }[]).map((h) => [h.classroom_id, h.pinned]));
   const sum = (k: keyof O) => rows.reduce((a, r) => a + Number(r[k]), 0);
   const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : "-");
-  const grid = [["ห้อง", "นักเรียน", "คัดกรองแล้ว", "เสี่ยง", "มีปัญหา", "เยี่ยมบ้านแล้ว", "SDQ ครูแล้ว", "ยังไม่มีการช่วยเหลือ"],
-    ...rows.map((r) => [classroomName(r), r.students, r.screened, r.risk, r.problem, r.visited, r.sdq_done, r.needs_action])];
+  const grid = [["ห้อง", "นักเรียน", "คัดกรองแล้ว", "เสี่ยง", "มีปัญหา", "เยี่ยมบ้านแล้ว", "ปักหมุดบ้านแล้ว", "SDQ ครูแล้ว", "ยังไม่มีการช่วยเหลือ"],
+    ...rows.map((r) => [classroomName(r), r.students, r.screened, r.risk, r.problem, r.visited, pinned.get(r.classroom_id) ?? 0, r.sdq_done, r.needs_action])];
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
@@ -96,7 +109,9 @@ async function Overview() {
                   <td>{r.students}</td>
                   <td>{r.screened < r.students ? <Badge tone="amber">{r.screened}</Badge> : r.screened}</td>
                   <td>{r.risk}</td><td className={r.problem ? "font-bold text-red-700" : ""}>{r.problem}</td>
-                  <td>{r.visited}</td><td>{r.sdq_done}</td>
+                  <td>{r.visited}</td>
+                  <td><Link className="hover:underline" href={`/care?tab=map&c=${r.classroom_id}`}>{pinned.get(r.classroom_id) ?? 0}</Link></td>
+                  <td>{r.sdq_done}</td>
                   <td>{r.needs_action ? <Link href={`/care?tab=followup&c=${r.classroom_id}`}><Badge tone="pink">{r.needs_action} คน</Badge></Link> : "-"}</td>
                 </tr>
               ))}

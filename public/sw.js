@@ -10,8 +10,10 @@
 // - API อื่นของสารบรรณ (/sis/saraban/api/*) ไม่แคช
 // - หน้าเว็บสารบรรณ (/sis/saraban/** ทั้ง HTML และ RSC): ดึงจากเครือข่ายเท่านั้น ไม่เก็บแคช
 //   (มีเรื่อง/หน่วยงานของหนังสือ รวมหนังสือลับ — ห้ามค้างในเครื่องหลังออกจากระบบ) ไม่มีสัญญาณใช้หน้าออฟไลน์
+// - หน้าดูแลช่วยเหลือ (/sis/care/**): เครือข่ายเท่านั้นเหมือนสารบรรณ (ข้อมูลอ่อนไหว พิกัดบ้านนักเรียน)
+//   รุ่น tsr-v6 ล้างแคชหน้าเดิมที่อาจมี /care ค้างอยู่
 const BASE = "/sis";
-const VERSION = "tsr-v5";
+const VERSION = "tsr-v6";
 const SARABAN_FILES = "tsr-saraban-files";
 const SARABAN_FILES_MAX = 200;
 const STATIC = `${VERSION}-static`;
@@ -56,8 +58,8 @@ self.addEventListener("fetch", (event) => {
   // API อื่นของสารบรรณ (อัปโหลด, cron, ไฟล์จำลอง) ไม่แคช
   if (path.startsWith("/saraban/api/")) return;
   const isPage = req.mode === "navigate" || req.headers.get("RSC") === "1";
-  // หน้าเว็บสารบรรณ: เครือข่ายเท่านั้น ไม่เก็บ ไม่อ่านจากแคช (แคชรุ่นเก่าอาจยังมีอยู่)
-  if (path === "/saraban" || path.startsWith("/saraban/")) {
+  // หน้าเว็บสารบรรณ/ดูแลช่วยเหลือ: เครือข่ายเท่านั้น ไม่เก็บ ไม่อ่านจากแคช (แคชรุ่นเก่าอาจยังมีอยู่)
+  if (path === "/saraban" || path.startsWith("/saraban/") || path === "/care" || path.startsWith("/care/")) {
     if (!isPage) return;
     event.respondWith(fetch(req).catch(async () => (req.mode === "navigate" ? (await caches.match(OFFLINE)) || Response.error() : Response.error())));
     return;

@@ -13,6 +13,7 @@ import { ExtraForm, AdminActions } from "./student-actions";
 import { InterventionForm, InterventionStatus } from "./intervention-form";
 import { ASSESSMENT_LABELS, gpa, TERM_LABEL, type AssessmentKind } from "@/lib/pp5-grades";
 import { KG_DOMAINS, KG_LEVELS } from "@/lib/kg-dev";
+import { StudentHomeCard, type StudentHome } from "@/components/home-map/student-home-card";
 
 export const metadata = { title: "ประวัตินักเรียน" };
 
@@ -90,6 +91,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       {tab === "nutrition" && <NutritionTab studentId={id} />}
       {tab === "grades" && <GradesTab studentId={id} />}
       {tab === "care" && s && current && <CareTab studentId={id} classroomId={current.classroom_id} year={settings?.current_year ?? current.year}
+        name={fullName(s, true)} room={classroomName(current.classrooms)}
+        school={settings?.school_lat != null && settings?.school_lng != null ? { lat: Number(settings.school_lat), lng: Number(settings.school_lng) } : null}
+        canView={can(profile, "admin", "executive", "guidance") || !!profile?.homerooms.some((h) => h.classroom_id === current.classroom_id && h.kind === "homeroom")}
         canEdit={can(profile, "admin") || can(profile, "guidance") || !!profile?.homerooms.some((h) => h.classroom_id === current.classroom_id && h.kind === "homeroom")} />}
       {tab === "history" && <HistoryTab studentId={id} enrollments={enrollments} canSeeHistory={!!s} />}
     </div>
@@ -319,15 +323,20 @@ function LevelChip({ v }: { v: number | null | undefined }) {
   return <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: LEVELS[v].bg, color: LEVELS[v].fg }}>{LEVELS[v].label}</span>;
 }
 
-async function CareTab({ studentId, classroomId, year, canEdit }: { studentId: string; classroomId: number; year: number; canEdit: boolean }) {
+async function CareTab({ studentId, classroomId, year, canEdit, canView, name, room, school }: {
+  studentId: string; classroomId: number; year: number; canEdit: boolean; canView: boolean; name: string; room: string; school: { lat: number; lng: number } | null;
+}) {
   const sb = await supabaseServer();
-  const [{ data: sc }, { data: sdq }, { data: eq }, { data: visits }, { data: ivs }] = await Promise.all([
+  const [{ data: sc }, { data: sdq }, { data: eq }, { data: visits }, { data: ivs }, { data: homeRow }] = await Promise.all([
     sb.from("screenings").select("learning, health, economic, safety, behavior, overall, talent, notes, confirmed_at").eq("student_id", studentId).eq("year", year).maybeSingle(),
     sb.from("sdq_results").select("term, informant, emotional, conduct, hyperactivity, peer, prosocial, total, levels, level, recorded_at").eq("student_id", studentId).eq("year", year).order("term", { ascending: false }),
     sb.from("eq_results").select("term, version, good, smart, happy, levels").eq("student_id", studentId).eq("year", year).order("term", { ascending: false }),
     sb.from("home_visits").select("id, visit_date, monthly_income, household_size, safety_risk, data").eq("student_id", studentId).order("visit_date", { ascending: false }),
     sb.from("interventions").select("id, action_date, domain, activity, responsible, result, status").eq("student_id", studentId).order("action_date", { ascending: false }),
+    sb.from("student_homes").select("latitude, longitude, accuracy_m, source, note, updated_at, staff:updated_by(prefix, first_name, last_name)").eq("student_id", studentId).maybeSingle(),
   ]);
+  const hr = homeRow as unknown as (Omit<StudentHome, "by"> & { staff: { prefix: string | null; first_name: string; last_name: string } | null }) | null;
+  const home: StudentHome | null = hr ? { ...hr, by: hr.staff ? fullName(hr.staff) : null } : null;
   const screening = sc as (Record<string, number> & { talent: string | null; notes: Record<string, string>; confirmed_at: string }) | null;
   const sdqRows = (sdq ?? []) as unknown as ({ term: number; informant: string; total: number; level: number | null; levels: Record<string, number | null>; recorded_at: string } & Record<string, number>)[];
   const eqRows = (eq ?? []) as unknown as { term: number; version: string; good: number; smart: number; happy: number; levels: Record<string, number | null> }[];
@@ -337,6 +346,7 @@ async function CareTab({ studentId, classroomId, year, canEdit }: { studentId: s
 
   return (
     <div className="grid gap-3 md:grid-cols-2">
+      {canView && <StudentHomeCard studentId={studentId} name={name} room={room} home={home} school={school} canEdit={canEdit} />}
       <Card>
         <SectionTitle action={screening ? <LevelChip v={screening.overall} /> : undefined}>ผลคัดกรองปี {year}</SectionTitle>
         {screening ? (

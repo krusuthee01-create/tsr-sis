@@ -559,11 +559,16 @@ test("service worker: PDF สารบรรณ cache-first (เก็บไม�
   };
   assert.equal((await getRsc("/sis/saraban/book/abc?_rsc=1"))!.status, 200);
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal([...(stores.get("tsr-v5-pages") ?? new Map()).keys()].some((k) => String(k).includes("/saraban")), false, "ไม่เก็บหน้าสารบรรณ");
+  assert.equal([...(stores.get("tsr-v6-pages") ?? new Map()).keys()].some((k) => String(k).includes("/saraban")), false, "ไม่เก็บหน้าสารบรรณ");
+  // หน้าดูแลช่วยเหลือ (พิกัดบ้านนักเรียน): เครือข่ายเท่านั้นเช่นกัน
+  assert.equal((await get("/sis/care?tab=map&c=1", "navigate"))!.status, 200);
+  assert.equal((await getRsc("/sis/care/visit/abc?_rsc=1"))!.status, 200);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal([...(stores.get("tsr-v6-pages") ?? new Map()).keys()].some((k) => String(k).includes("/care")), false, "ไม่เก็บหน้าดูแลช่วยเหลือ");
   // หน้าอื่นยังเก็บตามเดิม
   await get("/sis/attendance", "navigate");
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(stores.has("tsr-v5-pages"), true);
+  assert.equal(stores.has("tsr-v6-pages"), true);
 
   // เกิน 200: ลบเก่าสุดก่อน แต่ไฟล์ที่เพิ่งเปิดซ้ำ (file 1) ถูกย้ายไปท้ายจึงยังอยู่
   for (let i = 2; i <= 201; i++) {
