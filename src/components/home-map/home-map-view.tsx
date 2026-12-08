@@ -69,10 +69,17 @@ export function HomeMapView({ rows, school, isAdmin, roomName }: { rows: HomeRow
         showCoverageOnHover: false, maxClusterRadius: 45, spiderfyOnMaxZoom: true,
         iconCreateFunction: (c) => {
           const kids = c.getAllChildMarkers() as (Leaflet.Marker & { options: { status?: HomeStatus } })[];
-          const follow = kids.some((m) => m.options.status === "follow");
+          // วงแหวนแบ่งสัดส่วนสถานะของบ้านในกลุ่ม — เห็นบ้าน "ต้องติดตาม" ก่อนซูมเข้า
+          let at = 0;
+          const stops = STATUSES.map((st) => {
+            const n = kids.filter((m) => m.options.status === st).length;
+            const from = at; at += (n / kids.length) * 100;
+            return `${HOME_STATUS[st].color} ${from}% ${at}%`;
+          }).join(",");
+          const follow = kids.filter((m) => m.options.status === "follow").length;
           return L.divIcon({
-            html: `<span class="tsr-cluster${follow ? " tsr-cluster-follow" : ""}">${c.getChildCount()}</span>`,
-            className: "tsr-pin", iconSize: [44, 44],
+            html: `<span class="tsr-cluster" title="${c.getChildCount()} หลัง${follow ? ` · ต้องติดตาม ${follow}` : ""}" style="background:conic-gradient(${stops})"><b>${c.getChildCount()}</b></span>`,
+            className: "tsr-pin", iconSize: [46, 46],
           });
         },
       }).addTo(map);
@@ -108,6 +115,7 @@ export function HomeMapView({ rows, school, isAdmin, roomName }: { rows: HomeRow
       const mk = m.L.marker([Number(r.latitude), Number(r.longitude)], {
         icon: divIcon(m.L, houseSvg(r.status, { selected: r.student_id === selected }), 36, 44),
         title: `${name} · ${HOME_STATUS[r.status].label}`, alt: name, status: r.status,
+        zIndexOffset: r.status === "follow" ? 600 : 0,
       } as Leaflet.MarkerOptions & { status: HomeStatus });
       mk.bindTooltip(`${r.number ? `${r.number}. ` : ""}${r.first_name}`, { permanent: names, direction: "top", className: "tsr-tip" });
       mk.on("click", () => setSelected(r.student_id));
@@ -157,29 +165,44 @@ export function HomeMapView({ rows, school, isAdmin, roomName }: { rows: HomeRow
   });
 
   const ctrl = "flex size-11 items-center justify-center rounded-xl bg-white text-slate-800 shadow-md hover:bg-slate-50 disabled:text-slate-300";
-  const cards: [string, string | number, string][] = [
-    ["นักเรียน", rows.length, "bg-slate-100 text-slate-900"],
-    ["ปักหมุดแล้ว", `${pinned.length}/${rows.length}`, "bg-indigo-100 text-indigo-950"],
-    ["เยี่ยมแล้ว", visited, "bg-green-100 text-green-950"],
-    ["รอเยี่ยม", count("pending"), "bg-amber-100 text-amber-950"],
-    ["ต้องติดตาม", count("follow"), "bg-red-100 text-red-900"],
-  ];
   const pct = rows.length ? Math.round((visited / rows.length) * 100) : 0;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {cards.map(([l, v, c]) => (
-          <div key={l} className={`rounded-2xl px-3 py-2.5 ${c}`}><p className="font-display text-2xl font-bold">{v}</p><p className="text-sm">{l}</p></div>
-        ))}
-        <div className="col-span-2 rounded-2xl bg-white px-3 py-2.5 shadow-sm sm:col-span-1 lg:col-span-1">
-          <p className="font-display text-2xl font-bold text-green-800">{pct}%</p>
-          <p className="text-sm">เยี่ยมแล้ว</p>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="ร้อยละที่เยี่ยมบ้านแล้ว">
-            <div className="h-full rounded-full bg-green-600" style={{ width: `${pct}%` }} />
-          </div>
+      <section className="rounded-[var(--radius-card)] bg-white p-3 shadow-[0_2px_12px_rgba(30,58,138,0.07)] md:p-4" aria-label="สถานะการเยี่ยมบ้าน">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <p className="font-display text-xl font-bold text-ink">เยี่ยมแล้ว {visited} จาก {rows.length} คน <span className="text-base font-semibold text-green-800">({pct}%)</span></p>
+          <p className="text-sm text-muted">ปักหมุดแล้ว {pinned.length}/{rows.length} · ยังไม่ปักหมุด {unpinned.length}</p>
         </div>
-      </div>
+        {/* แถบสัดส่วนสถานะ: 3 สถานะไม่ซ้อนกัน รวม = นักเรียนทั้งห้อง */}
+        <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-slate-100" role="img"
+          aria-label={STATUSES.map((s) => `${HOME_STATUS[s].label} ${count(s)} คน`).join(" ")}>
+          {STATUSES.map((s) => count(s) > 0 && (
+            <span key={s} className="h-full border-r-2 border-white last:border-r-0" style={{ width: `${(count(s) / rows.length) * 100}%`, background: HOME_STATUS[s].color }} />
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="แสดงบนแผนที่ตามสถานะ (คำอธิบายสัญลักษณ์)">
+            <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}
+              className={`min-h-11 rounded-xl px-3 text-sm font-semibold ${filter === "all" ? "bg-navy-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>ทั้งหมด {rows.length}</button>
+            {STATUSES.map((s) => (
+              <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(filter === s ? "all" : s)}
+                className={`flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] pl-1.5 pr-3 text-sm font-semibold ${filter === s ? "border-navy-700 bg-navy-50 text-navy-900" : "border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
+                <span className="inline-block h-[28px] w-[23px]" aria-hidden dangerouslySetInnerHTML={{ __html: houseSvg(s).replace('width="36" height="44"', 'width="23" height="28"') }} />
+                {HOME_STATUS[s].label} <span className="tabular-nums">{count(s)}</span>
+              </button>
+            ))}
+            <span className="flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted">
+              <span className="inline-block h-[28px] w-[24px]" aria-hidden dangerouslySetInnerHTML={{ __html: schoolSvg().replace('width="48" height="56"', 'width="24" height="28"') }} />โรงเรียน
+            </span>
+          </div>
+          <label className="relative w-full lg:ml-auto lg:w-64">
+            <span className="sr-only">ค้นหาชื่อหรือเลขประจำตัว</span>
+            <MagnifyingGlass size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden />
+            <input className="field-input w-full pl-9" placeholder="ค้นหาชื่อ / เลขประจำตัว" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        </div>
+      </section>
 
       {!school && (
         <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -187,23 +210,6 @@ export function HomeMapView({ rows, school, isAdmin, roomName }: { rows: HomeRow
           {isAdmin ? <Link className="font-semibold underline" href="/settings?s=school">ไปตั้งตำแหน่งโรงเรียน</Link> : "แจ้งผู้ดูแลระบบให้ตั้งที่ ตั้งค่าระบบ › ข้อมูลโรงเรียน"}
         </p>
       )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="กรองตามสถานะ">
-          {(["all", ...STATUSES] as const).map((s) => (
-            <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}
-              className={`flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] px-3 text-sm font-semibold ${filter === s ? "border-navy-700 bg-navy-700 text-white" : "border-slate-300 bg-white text-slate-700"}`}>
-              {s !== "all" && <span className="size-3 rounded-full" style={{ background: HOME_STATUS[s].color }} aria-hidden />}
-              {s === "all" ? `ทั้งหมด ${rows.length}` : `${HOME_STATUS[s].label} ${count(s)}`}
-            </button>
-          ))}
-        </div>
-        <label className="relative ml-auto w-full sm:w-64">
-          <span className="sr-only">ค้นหาชื่อหรือเลขประจำตัว</span>
-          <MagnifyingGlass size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden />
-          <input className="field-input w-full pl-9" placeholder="ค้นหาชื่อ / เลขประจำตัว" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-      </div>
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="relative isolate overflow-hidden rounded-[var(--radius-card)] border border-line bg-slate-100">
@@ -222,14 +228,6 @@ export function HomeMapView({ rows, school, isAdmin, roomName }: { rows: HomeRow
             <button type="button" className={ctrl} onClick={fitAll} aria-label="ดูทุกหมุด" title="ดูทุกหมุด"><CornersOut size={22} weight="bold" /></button>
           </div>
           {meMsg && <p className="absolute inset-x-14 top-3 z-[550] rounded-xl bg-white px-3 py-2 text-center text-sm shadow" role="status">{meMsg}</p>}
-          {!sel && (
-            <div className="absolute bottom-6 left-2 z-[500] rounded-xl bg-white/95 px-3 py-2 text-xs shadow-md" aria-label="คำอธิบายสัญลักษณ์">
-              {STATUSES.map((s) => (
-                <p key={s} className="flex items-center gap-1.5 py-0.5"><span className="inline-block h-[22px] w-[18px]" dangerouslySetInnerHTML={{ __html: houseSvg(s).replace('width="36" height="44"', 'width="18" height="22"') }} />{HOME_STATUS[s].label}</p>
-              ))}
-              <p className="flex items-center gap-1.5 py-0.5"><span className="inline-block h-[22px] w-[18px]" dangerouslySetInnerHTML={{ __html: schoolSvg().replace('width="48" height="56"', 'width="18" height="22"') }} />โรงเรียน</p>
-            </div>
-          )}
           {sel && <PinCard r={sel} school={school} onClose={() => setSelected(null)} onPin={open} />}
         </div>
 
@@ -262,7 +260,7 @@ function PinCard({ r, school, onClose, onPin }: { r: HomeRow; school: LatLng | n
   const p = { lat: Number(r.latitude), lng: Number(r.longitude) };
   const st = HOME_STATUS[r.status];
   return (
-    <div className="absolute inset-x-2 bottom-6 z-[600] rounded-2xl bg-white p-3 shadow-xl md:left-auto md:w-[24rem]" role="dialog" aria-label={`ข้อมูลหมุดบ้าน ${r.first_name}`}>
+    <div className="absolute inset-x-2 bottom-6 z-[600] rounded-2xl border-t-[5px] bg-white p-3 shadow-xl md:left-auto md:w-[24rem]" style={{ borderTopColor: st.color }} role="dialog" aria-label={`ข้อมูลหมุดบ้าน ${r.first_name}`}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{r.number ? `${r.number}. ` : ""}{fullName(r, true)}</p>
