@@ -7,7 +7,8 @@ begin
     where n.nspname = 'public' and p.proname in (
       'research_request_consume', 'saraban_add_file', 'saraban_out_add_file', 'saraban_due_reminders',
       'saraban_auto_close', 'saraban_books_archive_trg', 'saraban_drive_mark', 'saraban_drive_sync_queue',
-      'work_add_file', 'sup_add_file', 'sup_event', 'sup_docs_ready', 'pa_submit_core', 'pa_save_form_core')
+      'work_add_file', 'sup_add_file', 'sup_event', 'sup_docs_ready', 'pa_submit_core', 'pa_save_form_core',
+      'event_due_reminders', 'event_daily_digest', 'scheduler_claim', 'ics_events', 'event_audience')
   loop
     if has_function_privilege('authenticated', r.fn, 'execute') or has_function_privilege('anon', r.fn, 'execute') then
       bad := bad || ' ' || r.fn;
