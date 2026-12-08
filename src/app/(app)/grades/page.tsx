@@ -13,6 +13,8 @@ export const metadata = { title: "ผลการเรียน" };
 
 type Room = { id: number; grade: string; room: number };
 type SP = { tab?: string; c?: string; t?: string; y?: string };
+type Labeled = Dist & { label: string; students?: number };
+type StudentCount = { classroom_id: number; learning_area: string | null; students: number };
 type Dist = { classroom_id: number; subject_id: number; code: string; name: string; learning_area: string | null; hours: number | null;
   n: number; g4: number; g35: number; g3: number; g25: number; g2: number; g15: number; g1: number; g0: number; r: number; ms: number; pct3: number | null; avg_point: number | null };
 
@@ -166,21 +168,29 @@ async function RoomTab({ classroom, year, term, showGpa }: { classroom: Room; ye
   );
 }
 
+/** จำนวนนักเรียนไม่ซ้ำคนที่มีผลการเรียน (แถว learning_area = null คือรวมทั้งห้อง) */
+async function studentCounts(year: number, term: number) {
+  const sb = await supabaseServer();
+  const { data } = await sb.rpc("grade_student_counts", { p_year: year, p_term: term });
+  return (data ?? []) as StudentCount[];
+}
+const sumStudents = (list: StudentCount[], keep: (c: StudentCount) => boolean) => list.filter(keep).reduce((a, c) => a + c.students, 0);
+
 async function distribution(year: number, term: number) {
   const sb = await supabaseServer();
   const { data } = await sb.rpc("grade_distribution", { p_year: year, p_term: term });
   return (data ?? []) as Dist[];
 }
 
-function DistTable({ rows, first }: { rows: (Dist & { label: string })[]; first: string }) {
+function DistTable({ rows, first }: { rows: Labeled[]; first: string }) {
   return (
     <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
       <table className="data-table text-center">
-        <thead><tr><th className="text-left">{first}</th><th>จำนวน</th>{GRADE_COLS.map(([, l]) => <th key={l}>{l}</th>)}<th>เฉลี่ย</th><th>ร้อยละ 3 ขึ้นไป</th></tr></thead>
+        <thead><tr><th className="text-left">{first}</th><th>นักเรียน (คน)</th><th>ผลการเรียน (รายการ)</th>{GRADE_COLS.map(([, l]) => <th key={l}>{l}</th>)}<th>เฉลี่ย</th><th>ร้อยละ 3 ขึ้นไป</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.label}>
-              <td className="whitespace-nowrap text-left font-semibold">{r.label}</td><td>{r.n}</td>
+              <td className="whitespace-nowrap text-left font-semibold">{r.label}</td><td className="font-semibold">{r.students ?? "-"}</td><td className="text-slate-600">{r.n}</td>
               {GRADE_COLS.map(([k]) => <td key={k} className={(k === "g0" || k === "r" || k === "ms") && r[k] ? "font-bold text-red-700" : ""}>{r[k] || ""}</td>)}
               <td>{r.avg_point ?? "-"}</td>
               <td>
@@ -197,8 +207,8 @@ function DistTable({ rows, first }: { rows: (Dist & { label: string })[]; first:
   );
 }
 
-function sumDist(label: string, rows: Dist[]): Dist & { label: string } {
-  const z = { label, n: 0, g4: 0, g35: 0, g3: 0, g25: 0, g2: 0, g15: 0, g1: 0, g0: 0, r: 0, ms: 0 } as Dist & { label: string };
+function sumDist(label: string, rows: Dist[], students?: number): Labeled {
+  const z = { label, students, n: 0, g4: 0, g35: 0, g3: 0, g25: 0, g2: 0, g15: 0, g1: 0, g0: 0, r: 0, ms: 0 } as Labeled;
   let pts = 0, ptsN = 0;
   for (const r of rows) {
     z.n += r.n;
@@ -211,18 +221,20 @@ function sumDist(label: string, rows: Dist[]): Dist & { label: string } {
 }
 
 async function StatsTab({ classroom, year, term }: { classroom: Room; year: number; term: number }) {
-  const rows = (await distribution(year, term)).filter((r) => r.classroom_id === classroom.id).sort((a, b) => a.code.localeCompare(b.code, "th"));
+  const [all, counts] = await Promise.all([distribution(year, term), studentCounts(year, term)]);
+  const rows = all.filter((r) => r.classroom_id === classroom.id).sort((a, b) => a.code.localeCompare(b.code, "th"));
   if (!rows.length) return <EmptyState title={`ยังไม่มีผลการเรียน ${TERM_LABEL[term]} ของห้องนี้`} />;
-  const labeled = rows.map((r) => ({ ...r, label: `${r.code} ${r.name}` }));
-  const total = sumDist("รวมทุกวิชา", rows);
+  // รายวิชา: 1 ผลการเรียนต่อนักเรียน 1 คน จำนวนนักเรียนจึงเท่ากับจำนวนผลการเรียน
+  const labeled: Labeled[] = rows.map((r) => ({ ...r, label: `${r.code} ${r.name}`, students: r.n }));
+  const total = sumDist("รวมทุกวิชา", rows, sumStudents(counts, (c) => c.classroom_id === classroom.id && c.learning_area === null));
   const title = `สถิติผลการเรียน ${classroomName(classroom)} ${TERM_LABEL[term]} ${year}`;
   return (
     <Card className="p-0 md:p-0">
       <PrintHeader title={title} school={(await getSettings())?.school_name ?? ""} />
       <div className="no-print flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <p className="flex-1 font-semibold">ร้อยละผลการเรียน 3 ขึ้นไป ทุกวิชา: {total.pct3 ?? "-"}</p>
-        <ExportButton filename={`${title}.xlsx`} sheets={[{ name: "สถิติ", rows: [["รายวิชา", "จำนวน", ...GRADE_COLS.map(([, l]) => l), "เฉลี่ย", "ร้อยละ 3 ขึ้นไป"],
-          ...[...labeled, total].map((r) => [r.label, r.n, ...GRADE_COLS.map(([k]) => r[k]), r.avg_point, r.pct3])] }]} />
+        <ExportButton filename={`${title}.xlsx`} sheets={[{ name: "สถิติ", rows: [["รายวิชา", "นักเรียน (คน)", "ผลการเรียน (รายการ)", ...GRADE_COLS.map(([, l]) => l), "เฉลี่ย", "ร้อยละ 3 ขึ้นไป"],
+          ...[...labeled, total].map((r) => [r.label, r.students ?? "", r.n, ...GRADE_COLS.map(([k]) => r[k]), r.avg_point, r.pct3])] }]} />
         <PrintButton />
       </div>
       <DistTable rows={[...labeled, total]} first="รายวิชา" />
@@ -307,27 +319,28 @@ async function FollowupTab({ classroom, year, term }: { classroom: Room; year: n
 
 async function SchoolTab({ year, term }: { year: number; term: number }) {
   const sb = await supabaseServer();
-  const [rows, prev, { data: rooms }] = await Promise.all([
-    distribution(year, term), distribution(year - 1, term),
+  const [rows, prev, counts, { data: rooms }] = await Promise.all([
+    distribution(year, term), distribution(year - 1, term), studentCounts(year, term),
     sb.from("classrooms").select("id, grade, room").in("year", [year, year - 1]),
   ]);
   if (!rows.length) return <EmptyState title={`ยังไม่มีผลการเรียนชั้นประถม ${TERM_LABEL[term]} ปีการศึกษา ${year}`} />;
   const roomOf = new Map(((rooms ?? []) as Room[]).map((r) => [r.id, r]));
   const areas = [...new Set(rows.map((r) => r.learning_area ?? "อื่น ๆ"))].sort((a, b) => a.localeCompare(b, "th"));
   const byArea = areas.map((a) => {
-    const cur = sumDist(a, rows.filter((r) => (r.learning_area ?? "อื่น ๆ") === a));
+    const cur = sumDist(a, rows.filter((r) => (r.learning_area ?? "อื่น ๆ") === a), sumStudents(counts, (c) => c.learning_area === a));
     const old = sumDist(a, prev.filter((r) => (r.learning_area ?? "อื่น ๆ") === a));
     return { ...cur, prevPct: old.n ? old.pct3 : null };
   });
   const grades = [...new Set(rows.map((r) => roomOf.get(r.classroom_id)?.grade ?? "?"))].sort((a, b) => gradeSort(a) - gradeSort(b));
-  const byGrade = grades.map((g) => sumDist(g, rows.filter((r) => roomOf.get(r.classroom_id)?.grade === g)));
+  const roomTotal = (keep: (id: number) => boolean) => sumStudents(counts, (c) => c.learning_area === null && keep(c.classroom_id));
+  const byGrade = grades.map((g) => sumDist(g, rows.filter((r) => roomOf.get(r.classroom_id)?.grade === g), roomTotal((id) => roomOf.get(id)?.grade === g)));
   const byRoom = [...new Set(rows.map((r) => r.classroom_id))]
-    .map((id) => sumDist(roomOf.get(id) ? classroomName(roomOf.get(id)!) : String(id), rows.filter((r) => r.classroom_id === id)))
+    .map((id) => sumDist(roomOf.get(id) ? classroomName(roomOf.get(id)!) : String(id), rows.filter((r) => r.classroom_id === id), roomTotal((x) => x === id)))
     .sort((a, b) => gradeSort(a.label.split("/")[0]) - gradeSort(b.label.split("/")[0]) || a.label.localeCompare(b.label));
-  const total = sumDist("ทั้งโรงเรียน", rows);
+  const total = sumDist("ทั้งโรงเรียน", rows, roomTotal(() => true));
   const title = `สรุปผลการเรียนทั้งโรงเรียน ${TERM_LABEL[term]} ปีการศึกษา ${year}`;
-  const sheet = (name: string, list: (Dist & { label: string })[]) => ({ name, rows: [[name, "จำนวน", ...GRADE_COLS.map(([, l]) => l), "เฉลี่ย", "ร้อยละ 3 ขึ้นไป"],
-    ...list.map((r) => [r.label, r.n, ...GRADE_COLS.map(([k]) => r[k]), r.avg_point, r.pct3])] });
+  const sheet = (name: string, list: Labeled[]) => ({ name, rows: [[name, "นักเรียน (คน)", "ผลการเรียน (รายการ)", ...GRADE_COLS.map(([, l]) => l), "เฉลี่ย", "ร้อยละ 3 ขึ้นไป"],
+    ...list.map((r) => [r.label, r.students ?? "", r.n, ...GRADE_COLS.map(([k]) => r[k]), r.avg_point, r.pct3])] });
 
   return (
     <div className="flex flex-col gap-3">
@@ -340,13 +353,13 @@ async function SchoolTab({ year, term }: { year: number; term: number }) {
         <div className="px-4 pt-4"><SectionTitle>รายกลุ่มสาระการเรียนรู้ (เทียบปีก่อน)</SectionTitle></div>
         <div className="table-wrap" tabIndex={0} role="region" aria-label="ตาราง (เลื่อนซ้าย-ขวาได้)">
           <table className="data-table text-center">
-            <thead><tr><th className="text-left">กลุ่มสาระ</th><th>จำนวน</th><th>เฉลี่ย</th><th>ร้อยละ 3 ขึ้นไป</th><th>ปี {year - 1}</th><th>เปลี่ยนแปลง</th><th>0 ร มส</th></tr></thead>
+            <thead><tr><th className="text-left">กลุ่มสาระ</th><th>นักเรียน (คน)</th><th>ผลการเรียน (รายการ)</th><th>เฉลี่ย</th><th>ร้อยละ 3 ขึ้นไป</th><th>ปี {year - 1}</th><th>เปลี่ยนแปลง</th><th>0 ร มส</th></tr></thead>
             <tbody>
               {[...byArea, { ...total, prevPct: sumDist("", prev).n ? sumDist("", prev).pct3 : null }].map((r) => {
                 const diff = r.pct3 !== null && r.prevPct !== null ? Math.round((r.pct3 - r.prevPct) * 100) / 100 : null;
                 return (
                   <tr key={r.label} className={r.label === "ทั้งโรงเรียน" ? "font-bold" : ""}>
-                    <td className="text-left font-semibold">{r.label}</td><td>{r.n}</td><td>{r.avg_point ?? "-"}</td><td className="font-bold">{r.pct3 ?? "-"}</td>
+                    <td className="text-left font-semibold">{r.label}</td><td className="font-semibold">{r.students ?? "-"}</td><td className="text-slate-600">{r.n}</td><td>{r.avg_point ?? "-"}</td><td className="font-bold">{r.pct3 ?? "-"}</td>
                     <td>{r.prevPct ?? "-"}</td>
                     <td className={diff === null ? "" : diff >= 0 ? "text-green-700" : "text-red-700"}>{diff === null ? "-" : `${diff >= 0 ? "▲" : "▼"} ${Math.abs(diff)}`}</td>
                     <td className={r.g0 + r.r + r.ms ? "font-bold text-red-700" : ""}>{r.g0 + r.r + r.ms || ""}</td>

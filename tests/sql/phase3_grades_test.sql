@@ -85,10 +85,11 @@ begin
   assert (select count(*) from public.grade_results) = 1, 'ครูคณิตต้องเห็น 1 รายการ';
   assert (select count(*) from public.student_assessments) = 0;
   assert (select count(*) from public.grade_distribution(2569, 1::smallint)) = 1;
+  assert (select students from public.grade_student_counts(2569, 1::smallint) where learning_area is null) = 1;
 end $$;
 -- ครูห้องอื่น: ไม่เห็นเลย
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
-do $$ begin assert (select count(*) from public.grade_results) = 0; end $$;
+do $$ begin assert (select count(*) from public.grade_results) = 0; assert (select count(*) from public.grade_student_counts(2569, 1::smallint)) = 0; end $$;
 select pg_temp.expect_error('select * from public.sar_summary(2569)', 'เฉพาะผู้บริหาร%');
 
 -- งานวิชาการ: สถิติทั้งโรงเรียน และ SAR พร้อมค่าเป้าหมาย
@@ -100,6 +101,10 @@ declare d record; s record;
 begin
   select * into d from public.grade_distribution(2569, 1::smallint) where code = 'ท16101';
   assert d.n = 2 and d.g4 = 1 and d.r = 1 and d.pct3 = 50, d::text;
+  -- จำนวนนักเรียนไม่ซ้ำคน: 3 ผลการเรียน (ท 2 + ค 1) จากนักเรียน 2 คนในห้องเดียว
+  assert (select sum(n) from public.grade_distribution(2569, 1::smallint)) = 3;
+  assert (select students from public.grade_student_counts(2569, 1::smallint) where learning_area is null) = 2;
+  assert (select sum(students) from public.grade_student_counts(2569, 1::smallint) where learning_area is not null) = 3;
   select * into s from public.sar_summary(2569) where key = 'grade3';
   -- ท 4, ค 2, ท ร → 1 ใน 3
   assert s.value = 33.33 and s.base = 3 and s.target = 70, s::text;
