@@ -166,3 +166,29 @@ begin
 end $$;
 
 select pg_temp.as_super();
+
+-- หน้าแรก: ขาดเรียนติดต่อกันตั้งแต่ 3 วัน (consecutive_absences) · ตรวจสิทธิ์รายห้อง
+do $$
+declare c integer := (select id from public.classrooms where grade = 'ป.3' and room = 1 and year = 2569);
+  s1 uuid := (select id from public.students where citizen_id = '1000000000001');
+  s2 uuid := (select id from public.students where citizen_id = '1000000000002');
+begin
+  delete from public.attendance_daily;
+  insert into public.attendance_daily (student_id, date, classroom_id, status)
+  select s1, current_date - g, c, 4 from generate_series(1, 4) g          -- ขาด 4 วันล่าสุด
+  union all select s1, current_date - 5, c, 0
+  union all select s2, current_date - g, c, case when g = 1 then 0 else 4 end from generate_series(1, 5) g;  -- มาวันล่าสุด
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$
+declare c integer := (select id from public.classrooms where grade = 'ป.3' and room = 1 and year = 2569);
+begin
+  assert (select count(*) from public.consecutive_absences(array[c], current_date - 21)) = 1, 'ต้องพบ 1 คน';
+  assert (select days from public.consecutive_absences(array[c], current_date - 21)) = 4, 'ขาด 4 วัน';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$
+begin
+  assert (select count(*) from public.consecutive_absences(array(select id from public.classrooms), current_date - 21)) = 0, 'คนไม่มีสิทธิ์ต้องไม่เห็น';
+end $$;
+select pg_temp.as_super();

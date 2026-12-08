@@ -252,25 +252,10 @@ function SchoolToday({ progress, schoolDay }: { progress: Progress[]; schoolDay:
 
 async function consecutiveAbsences(sb: Awaited<ReturnType<typeof supabaseServer>>, classroomIds: number[], today: string) {
   if (!classroomIds.length) return [];
-  const [{ data: rows }, ...rosters] = await Promise.all([
-    sb.from("attendance_daily").select("student_id, date, status").in("classroom_id", classroomIds).gte("date", addDays(today, -21)).order("date", { ascending: false }),
-    ...classroomIds.map((c) => sb.rpc("roster", { p_classroom: c })),
-  ]);
-  const names = new Map<string, string>();
-  for (const r of rosters) for (const s of (r.data ?? []) as { student_id: string; prefix: string; first_name: string; last_name: string }[]) names.set(s.student_id, fullName(s, true));
-  const byStudent = new Map<string, number[]>();
-  for (const r of (rows ?? []) as { student_id: string; status: number }[]) {
-    const list = byStudent.get(r.student_id) ?? [];
-    list.push(r.status);
-    byStudent.set(r.student_id, list);
-  }
-  const out: { student_id: string; name: string; days: number }[] = [];
-  for (const [id, statuses] of byStudent) {
-    let n = 0;
-    for (const s of statuses) { if (s === 4) n++; else break; }
-    if (n >= 3 && names.has(id)) out.push({ student_id: id, name: names.get(id)!, days: n });
-  }
-  return out.sort((a, b) => b.days - a.days);
+  // คำนวณในฐานข้อมูล: คืนเฉพาะนักเรียนที่ขาดติดต่อกันตั้งแต่ 3 วัน (ไม่ติดเพดาน 1,000 แถว และไม่ต้องดึงรายชื่อทีละห้อง)
+  const { data } = await sb.rpc("consecutive_absences", { p_classrooms: classroomIds, p_since: addDays(today, -21) });
+  return ((data ?? []) as { student_id: string; prefix: string | null; first_name: string; last_name: string; days: number }[])
+    .map((s) => ({ student_id: s.student_id, name: fullName(s, true), days: s.days }));
 }
 
 /** นักเรียนกลุ่มเสี่ยง/มีปัญหาในห้องที่เป็นครูที่ปรึกษา ที่ไม่มีบันทึกการช่วยเหลือตั้งแต่วันที่ since */
