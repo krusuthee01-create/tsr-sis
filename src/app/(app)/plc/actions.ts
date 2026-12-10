@@ -143,3 +143,22 @@ export async function certifyPlc(id: string, on: boolean): Promise<Result> {
   refresh(id);
   return { ok: true };
 }
+
+export type PlcImportPayload = Omit<import("@/lib/plc-import").PlcImportItem, "recorder" | "members"> & {
+  created_by: string; model_staff_id: string | null; members: { staff_id: string | null; name: string; role: string | null }[];
+};
+
+/** นำเข้าบันทึกระบบเดิม (ผู้อำนวยการ/ผู้ดูแลระบบ) · นำเข้าซ้ำได้ ปรับปรุงตามรหัสเดิม */
+export async function importPlc(items: PlcImportPayload[]): Promise<Result<{ inserted: number; updated: number }>> {
+  if (!Array.isArray(items) || items.length > 100) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
+  for (const it of items) {
+    if (!/^PLC-[123]-[\w-]{1,40}$/.test(it.legacy_id ?? "") || !DATE.test(it.act_date ?? "") || !UUID.test(it.created_by ?? "")) return { ok: false, error: `รายการ ${it.legacy_id ?? "?"} ไม่ถูกต้อง` };
+    if (!TOPIC_TYPES[it.topic_type]) return { ok: false, error: `รายการ ${it.legacy_id}: ประเภทไม่ถูกต้อง` };
+  }
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("plc_import", { p: items });
+  if (error) return { ok: false, error: thai(error.message, "นำเข้าไม่สำเร็จ") };
+  refresh();
+  const d = (data ?? {}) as { inserted?: number; updated?: number };
+  return { ok: true, inserted: d.inserted ?? 0, updated: d.updated ?? 0 };
+}

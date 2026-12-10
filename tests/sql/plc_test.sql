@@ -88,11 +88,13 @@ select public.plc_import(jsonb_build_array(jsonb_build_object('legacy_id', 'PLC-
     jsonb_build_object('name', 'ชื่อที่จับคู่ไม่ได้', 'role', 'Buddy')))));
 select public.plc_import(jsonb_build_array(jsonb_build_object('legacy_id', 'PLC-1-2569-0002', 'legacy_type', 'PLC-1',
   'created_by', pg_temp.sid('teach3@example.com'), 'act_date', '2026-06-08', 'group_name', 'PLC ปฐมวัย', 'title', 'ทดสอบนำเข้า (แก้)',
+  'plan_check', jsonb_build_object('0', 'ครบถ้วน'),
   'members', jsonb_build_array(jsonb_build_object('staff_id', pg_temp.sid('teach3@example.com'), 'name', 'ครูสาม ทดสอบ', 'role', 'Model Teacher')))));
 do $$ declare r public.plc_records; begin
   select * into r from public.plc_records where legacy_id = 'PLC-1-2569-0002';
   assert r.created_by = pg_temp.sid('teach3@example.com'), 'ผู้บันทึกตามข้อมูลเดิม';
   assert r.title = 'ทดสอบนำเข้า (แก้)', 'นำเข้าซ้ำปรับปรุง';
+  assert r.plan_check ->> '0' = 'ครบถ้วน', 'นำเข้ารายการพิจารณาแผน';
   assert (select count(*) from public.plc_records where legacy_id is not null) = 1, 'ไม่สร้างซ้ำ';
   assert (select count(*) from public.plc_members where plc_id = r.id) = 1, 'สมาชิกแทนที่ทั้งชุด';
 end $$;

@@ -154,6 +154,9 @@ export default async function PlcPage({ searchParams }: { searchParams: Promise<
           </div>
         </>
       )}
+      {(profile?.roles.includes("admin") || profile?.saraban_role === "director") && (tab === "all" || tab === "summary") && (
+        <p className="text-center text-sm text-muted">ย้ายข้อมูลจากระบบรายงาน PLC เดิม (PLC-1/2/3): <Link href="/plc/import" className="font-semibold text-navy-700 underline">นำเข้าข้อมูล</Link></p>
+      )}
     </div>
   );
 }
