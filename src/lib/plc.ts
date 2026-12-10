@@ -128,6 +128,12 @@ export const CYCLE_STEPS: Record<string, { label: string; short: string }> = {
 };
 export const NEXT_STEP: Record<string, string | undefined> = { problem: "action", action: "reflect" };
 
+export const PLC_STATUS: Record<string, { label: string; cls: string }> = {
+  draft: { label: "ร่าง", cls: "bg-slate-100 text-slate-700" },
+  submitted: { label: "ส่งแล้ว", cls: "bg-sky-100 text-sky-800" },
+  certified: { label: "รับรองแล้ว", cls: "bg-emerald-100 text-emerald-800" },
+};
+
 export const MEMBER_ROLES = ["Model Teacher", "Administrator", "Mentor", "Buddy", "Expert", "ผู้บันทึก"] as const;
 
 /** รายการตรวจแผนการจัดการเรียนรู้ (ประเภทออกแบบแผน) */

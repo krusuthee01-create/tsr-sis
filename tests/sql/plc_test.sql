@@ -36,6 +36,12 @@ select id, 2, pg_temp.sid('teach2@example.com'), 'ครูสอง ทดส�
 insert into public.plc_members (plc_id, seq, name, role) select id, 3, 'ศน.ภายนอก', 'Expert' from public.plc_records;
 select pg_temp.expect_error($q$insert into public.plc_records (year, term, act_date, group_name, title, topic_type) values (2569, 1, current_date, 'x', 'y', 'party')$q$, '%topic_type%');
 select pg_temp.expect_error($q$insert into public.plc_records (year, term, act_date, group_name, title, legacy_id) values (2569, 1, current_date, 'x', 'y', 'L1')$q$, '%row-level security%');
+-- แอปใช้ insert ... returning (RLS อ่านต้องเห็นแถวใหม่ของผู้บันทึกเอง)
+do $$ declare v uuid; begin
+  insert into public.plc_records (act_date, group_name, title) values (date '2026-06-16', 'g', 'returning') returning id into v;
+  assert v is not null, 'insert returning ได้รหัส';
+  delete from public.plc_records where id = v;
+end $$;
 
 -- การมองเห็น: สมาชิก (ครูสอง) เห็น แต่แก้ไม่ได้ · ครูสามไม่เห็น
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
