@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, PencilSimple } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, PencilSimple, Printer } from "@phosphor-icons/react/dist/ssr";
 import { getProfile, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { Card, LinkButton } from "@/components/ui";
 import { formatThaiDate } from "@/lib/thai-date";
 import { decodeFileName } from "@/lib/schedule";
-import { CYCLE_STEPS, NEXT_STEP, PLAN_CHECK, PLC_ITEMS, PLC_STATUS as STATUS, TOPIC_TYPES, youtubeId } from "@/lib/plc";
+import { CYCLE_STEPS, NEXT_STEP, PLAN_CHECK, PLC_ITEMS, PLC_STATUS as STATUS, TOPIC_TYPES, plcImageSrc, youtubeId } from "@/lib/plc";
+import { fullName } from "@/lib/domain";
+import { CertifyPanel } from "./certify-panel";
 import { PLC_COLS, canManagePlc, prevRecord, signedUrls } from "../data";
 
 export const metadata = { title: "บันทึก PLC" };
@@ -40,6 +42,11 @@ export default async function PlcDetailPage({ params }: { params: Promise<{ id: 
   const mine = r.created_by === profile?.id;
   const canEdit = manager || (mine && r.status !== "certified");
   const members = (mem.data ?? []) as { seq: number; name: string; role: string | null }[];
+  let certText: string | null = null;
+  if (r.status === "certified" && r.certified_at) {
+    const { data: c } = r.certified_by ? await sb.from("staff").select("prefix, first_name, last_name").eq("id", r.certified_by as string).maybeSingle() : { data: null };
+    certText = `${c ? `โดย ${fullName(c)} ` : ""}เมื่อ ${formatThaiDate(new Date(new Date(r.certified_at as string).getTime() + 7 * 3600_000).toISOString().slice(0, 10))}`;
+  }
   const nextStep = r.cycle_step ? NEXT_STEP[r.cycle_step] : undefined;
   const yt = youtubeId(r.video_url);
   const time = r.start_time ? `${r.start_time.slice(0, 5)}${r.end_time ? `–${r.end_time.slice(0, 5)}` : ""} น.` : "";
@@ -48,7 +55,14 @@ export default async function PlcDetailPage({ params }: { params: Promise<{ id: 
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <PageHeader title={r.title} module="plc" back="/plc" help="plc"
         subtitle={`${r.group_name}${r.round_no ? ` · ครั้งที่ ${r.round_no}` : ""}`}
-        actions={canEdit ? <LinkButton href={`/plc/${id}/edit`} variant="secondary"><PencilSimple size={20} /> แก้ไข</LinkButton> : undefined} />
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <LinkButton href={`/plc/${id}/print`} variant="secondary"><Printer size={20} /> พิมพ์ / PDF</LinkButton>
+            {canEdit && <LinkButton href={`/plc/${id}/edit`} variant="secondary"><PencilSimple size={20} /> แก้ไข</LinkButton>}
+          </div>
+        } />
+      {manager && <CertifyPanel id={id} status={r.status} certifiedText={certText} />}
+      {!manager && r.status === "certified" && certText && <p className="rounded-xl bg-emerald-50 p-3 font-medium text-emerald-900">รับรองแล้ว · {certText}</p>}
 
       <Card className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
@@ -92,7 +106,7 @@ export default async function PlcDetailPage({ params }: { params: Promise<{ id: 
           {r.photos.length ? (
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {r.photos.map((p) => <a key={p} href={urls[p] ?? p} target="_blank" rel="noreferrer" className="aspect-[4/3] overflow-hidden rounded-xl bg-slate-100"><img src={urls[p] ?? p} alt="ภาพกิจกรรม" className="size-full object-cover" /></a>)}
+              {r.photos.map((p) => <a key={p} href={urls[p] ?? p} target="_blank" rel="noreferrer" className="aspect-[4/3] overflow-hidden rounded-xl bg-slate-100"><img src={plcImageSrc(p, urls, 800)} alt="ภาพกิจกรรม" referrerPolicy="no-referrer" loading="lazy" className="size-full object-cover" /></a>)}
             </div>
           ) : <p className="text-muted">—</p>}
           {yt && <iframe className="mt-3 aspect-video w-full rounded-xl" src={`https://www.youtube-nocookie.com/embed/${yt}`} title="วิดีโอกิจกรรม" allowFullScreen />}

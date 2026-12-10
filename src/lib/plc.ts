@@ -168,6 +168,22 @@ export function plcHours(start?: string | null, end?: string | null): number | n
   return Math.round(((b - a) / 60) * 2) / 2;
 }
 
+/** ระยะเวลาเป็น "x ชั่วโมง y นาที" ตามแบบบันทึก */
+export function durationText(start?: string | null, end?: string | null, hours?: number | null): { h: number; m: number } | null {
+  const m = (t?: string | null) => { const x = (t ?? "").match(/^(\d{1,2}):(\d{2})/); return x ? +x[1] * 60 + +x[2] : null; };
+  const a = m(start), b = m(end);
+  const mins = a != null && b != null && b > a ? b - a : hours ? Math.round(hours * 60) : null;
+  return mins == null ? null : { h: Math.floor(mins / 60), m: mins % 60 };
+}
+
+/** ที่อยู่ภาพ: ไฟล์ในระบบใช้ signed URL · ลิงก์ Google Drive ระบบเดิมใช้ภาพย่อของ Drive */
+export function plcImageSrc(p: string, signed: Record<string, string>, size = 1000): string {
+  if (signed[p]) return signed[p];
+  if (!/^https:\/\//.test(p)) return "";
+  const id = /^https:\/\/(drive|docs)\.google\.com\//.test(p) ? (p.match(/\/d\/([\w-]{10,})/)?.[1] ?? p.match(/[?&]id=([\w-]{10,})/)?.[1]) : null;
+  return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w${size}` : p;
+}
+
 /** รหัส YouTube จากลิงก์ (แสดงตัวอย่างวิดีโอ) */
 export function youtubeId(url?: string | null): string | null {
   const m = (url ?? "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);

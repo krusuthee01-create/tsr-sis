@@ -1,6 +1,9 @@
 "use server";
 
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
+import { withBase } from "@/lib/base-path";
+import { pushToStaff } from "@/lib/saraban/push";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { CYCLE_STEPS, PLC_ITEMS, TOPIC_TYPES, plcHours } from "@/lib/plc";
 
@@ -122,5 +125,21 @@ export async function deletePlc(id: string): Promise<Result> {
   // ลบไฟล์ด้วยสิทธิ์ระบบ: หลังลบบันทึกแล้วนโยบาย storage จะหาบันทึกไม่พบ
   if (paths.length) await supabaseAdmin().storage.from("plc-files").remove(paths);
   refresh();
+  return { ok: true };
+}
+
+/** รับรอง/ยกเลิกการรับรอง (ผู้อำนวยการ หัวหน้าฝ่ายวิชาการ ผู้ดูแลระบบ) · แจ้งผู้บันทึกเมื่อรับรอง */
+export async function certifyPlc(id: string, on: boolean): Promise<Result> {
+  if (!UUID.test(id)) return { ok: false, error: "รายการไม่ถูกต้อง" };
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("plc_certify", { p_plc: id, p_on: on });
+  if (error) return { ok: false, error: thai(error.message, "รับรองไม่สำเร็จ") };
+  if (on) {
+    const { data } = await sb.from("plc_records").select("title, created_by").eq("id", id).maybeSingle();
+    if (data?.created_by) {
+      after(() => pushToStaff([data.created_by as string], { title: "บันทึก PLC ได้รับการรับรองแล้ว", body: String(data.title), url: withBase(`/plc/${id}`) }).catch(() => {}));
+    }
+  }
+  refresh(id);
   return { ok: true };
 }

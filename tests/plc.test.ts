@@ -1,7 +1,7 @@
 // PLC: ชั่วโมง ลิงก์ YouTube ความครบถ้วน การแปลงข้อมูลระบบเดิม (ข้อมูลสมมติ)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { completeness, mapLegacy, NEXT_STEP, PLC_ITEMS, plcHours, TOPIC_TYPES, youtubeId } from "../src/lib/plc.ts";
+import { completeness, durationText, mapLegacy, NEXT_STEP, PLC_ITEMS, plcHours, plcImageSrc, TOPIC_TYPES, youtubeId } from "../src/lib/plc.ts";
 
 test("plcHours ปัดครึ่งชั่วโมง", () => {
   assert.equal(plcHours("15:30", "17:00"), 1.5);
@@ -43,4 +43,17 @@ test("mapLegacy: PLC-1 / PLC-2 / PLC-3", () => {
   assert.deepEqual(b.plan_check, { "0": "ครบ", "2": "สอดคล้อง" });
   const c = mapLegacy({ FORM_TYPE: "PLC-3", P3_PROBLEM: "ป", P3_CAUSE: "ส", P3_SOLUTION: "ว", P3_REFLECT: "สะท้อน" });
   assert.deepEqual([c.cycle_step, c.activity, c.result], ["reflect", "ว", "สะท้อน"]);
+});
+
+test("durationText: ชั่วโมง/นาทีจากเวลา หรือจากชั่วโมงที่บันทึก", () => {
+  assert.deepEqual(durationText("15:30", "17:15"), { h: 1, m: 45 });
+  assert.deepEqual(durationText(null, null, 1.5), { h: 1, m: 30 });
+  assert.equal(durationText("16:00", "15:00"), null);
+});
+
+test("plcImageSrc: ไฟล์ในระบบ / ภาพย่อ Drive / ไม่รับ path แปลก", () => {
+  assert.equal(plcImageSrc("a/1.jpg", { "a/1.jpg": "https://s/x" }), "https://s/x");
+  assert.equal(plcImageSrc("https://drive.google.com/file/d/ABCDEFGHIJKL/view", {}, 500), "https://drive.google.com/thumbnail?id=ABCDEFGHIJKL&sz=w500");
+  assert.equal(plcImageSrc("javascript:alert(1)", {}), "");
+  assert.equal(plcImageSrc("a/2.jpg", {}), "");
 });
