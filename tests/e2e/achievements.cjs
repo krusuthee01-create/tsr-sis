@@ -126,6 +126,23 @@ const TITLE = "การแข่งขันคัดลายมือ (สม
   await hd.goto(BASE + "/achievements/report"); await settle(hd);
   ok(await hd.getByText("รายงานผลงานนักเรียน ครู และสถานศึกษา").count() === 1 && await hd.getByText(TITLE).count() >= 2, "รายงาน A4 มีผลงานในส่วนนักเรียนและโรงเรียน");
 
+  console.log("7) ทำเนียบเกียรติยศสาธารณะ (ไม่เข้าสู่ระบบ)");
+  const anonCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", locale: "th-TH" });
+  const pub = await anonCtx.newPage();
+  pub.on("pageerror", (e) => errors.push(`anon: ${e.message}`));
+  await pub.goto(BASE + "/honors"); await settle(pub);
+  ok(!pub.url().includes("/login") && await pub.getByText(TITLE).count() === 0, "ยังไม่ติ๊กเผยแพร่ = ไม่แสดงในหน้าสาธารณะ");
+  sql(`set session_replication_role = replica; update achievements set publish = true where id = '${id}'`);
+  await pub.reload(); await settle(pub);
+  const card = pub.locator("li", { hasText: TITLE });
+  ok(await card.count() === 1, "ผลงานที่ยืนยันแล้ว + เผยแพร่ แสดงในทำเนียบ");
+  const txt = await card.innerText();
+  ok(txt.includes(student[0].split(" ")[0]) && !txt.includes(student[0].split(" ")[1]), "นักเรียนแสดงเฉพาะชื่อ ไม่มีนามสกุล");
+  ok(txt.includes("ครูผู้ฝึกสอน") && txt.includes("เหรียญทอง · ระดับจังหวัด"), "แสดงผลที่ได้และครูผู้ฝึกสอน");
+  await pub.goto(BASE + "/honors?lv=national"); await settle(pub);
+  ok(await pub.getByText(TITLE).count() === 0 && await pub.getByText("ไม่พบผลงานตามเงื่อนไข").count() === 1, "กรองตามระดับ");
+  await pub.screenshot({ path: process.env.E2E_SHOT_DIR ? `${process.env.E2E_SHOT_DIR}/honors-m.png` : require("path").join(require("os").tmpdir(), "honors-m.png"), fullPage: true });
+
   await browser.close();
   if (errors.length) { console.error("หน้าเว็บมีข้อผิดพลาด:\n" + errors.join("\n")); process.exit(1); }
   console.log("ผ่านทั้งหมด");

@@ -77,6 +77,7 @@ export default async function AchievementsPage({ searchParams }: { searchParams:
           <div className="flex flex-wrap gap-2">
             <LinkButton href={`/achievements/portfolio/${me}`} variant="secondary">แฟ้มผลงานของฉัน</LinkButton>
             <LinkButton href="/achievements/portfolio/school" variant="secondary"><Buildings size={20} /> แฟ้มผลงานโรงเรียน</LinkButton>
+            <LinkButton href="/honors" variant="secondary"><Trophy size={20} /> ทำเนียบเกียรติยศ</LinkButton>
             <LinkButton href="/achievements/new" variant="secondary"><Plus size={20} weight="bold" /> บันทึกผลงาน</LinkButton>
           </div>
         } />
