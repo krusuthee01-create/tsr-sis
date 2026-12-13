@@ -28,3 +28,21 @@ test("ตรวจฟอร์ม", () => {
   assert.match(validate({ ...base, result: "other", result_note: "" }) ?? "", /ระบุผล/);
   assert.match(validate({ ...base, category: "x" }) ?? "", /ประเภท/);
 });
+
+test("นับกลุ่มเจ้าของผลงานและตารางระดับ", async () => {
+  const { levelMatrix, ownerGroups, peopleCounts } = await import("../src/lib/achievements.ts");
+  const st = (id: string, role = "awardee") => ({ kind: "student" as const, student_id: id, staff_id: null, name: `นักเรียน ${id}`, class_label: "ป.6/1", role });
+  const tc = (id: string, role = "awardee") => ({ kind: "staff" as const, student_id: null, staff_id: id, name: `ครู ${id}`, class_label: null, role });
+  assert.deepEqual(ownerGroups({ for_school: true }, [st("s1"), tc("t1", "coach")]), ["student", "school"]);
+  assert.deepEqual(ownerGroups({ for_school: false }, [tc("t1")]), ["staff"]);
+  const people = new Map([["a", [st("s1"), st("s2"), tc("t1", "coach")]], ["b", [tc("t1")]], ["c", [st("s1"), tc("t1", "coach"), tc("t2", "coach")]]]);
+  const rows = [{ id: "a", level: "province", for_school: true }, { id: "b", level: null, for_school: false }, { id: "c", level: "province", for_school: false }];
+  const m = levelMatrix(rows, people);
+  assert.equal(m.student.province, 2);
+  assert.equal(m.school.province, 1);
+  assert.equal(m.staff.none, 1);
+  const c = peopleCounts(rows, people);
+  assert.equal(c.students, 2, "นักเรียนไม่ซ้ำ");
+  assert.equal(c.staff, 1);
+  assert.deepEqual(c.coaches.map((x) => [x.name, x.n]), [["ครู t1", 2], ["ครู t2", 1]]);
+});

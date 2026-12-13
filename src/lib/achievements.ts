@@ -107,3 +107,39 @@ export function validate(f: { category: string; title: string; award_date: strin
   if (f.people.length > 100) return "ผู้เกี่ยวข้องได้ไม่เกิน 100 คน";
   return null;
 }
+
+export type OwnerGroup = "student" | "staff" | "school";
+export const OWNER_GROUPS: Record<OwnerGroup, string> = { student: "นักเรียน", staff: "ครูและบุคลากร", school: "โรงเรียน" };
+
+/** ผลงานนี้นับเป็นของกลุ่มใดบ้าง: ผู้ได้รับรางวัลที่เป็นนักเรียน/บุคลากร และโรงเรียน (for_school) */
+export function ownerGroups(a: { for_school: boolean }, people: Pick<AchPerson, "kind" | "role">[]): OwnerGroup[] {
+  const out: OwnerGroup[] = [];
+  if (people.some((p) => p.kind === "student" && p.role === "awardee")) out.push("student");
+  if (people.some((p) => p.kind === "staff" && p.role === "awardee")) out.push("staff");
+  if (a.for_school) out.push("school");
+  return out;
+}
+
+/** ตารางจำนวนผลงาน กลุ่ม × ระดับ (ผลงานหนึ่งนับได้หลายกลุ่ม) · คีย์ "none" = ไม่ระบุระดับ */
+export function levelMatrix(rows: { id: string; level: string | null; for_school: boolean }[], people: Map<string, Pick<AchPerson, "kind" | "role">[]>) {
+  const m: Record<OwnerGroup, Record<string, number>> = { student: {}, staff: {}, school: {} };
+  for (const r of rows) {
+    const lv = r.level && LEVELS[r.level] ? r.level : "none";
+    for (const g of ownerGroups(r, people.get(r.id) ?? [])) m[g][lv] = (m[g][lv] ?? 0) + 1;
+  }
+  return m;
+}
+
+/** นับจำนวนคน (ไม่ซ้ำ) ที่ได้รับรางวัล และครูที่ฝึกสอน */
+export function peopleCounts(rows: { id: string }[], people: Map<string, AchPerson[]>) {
+  const students = new Set<string>(), staff = new Set<string>();
+  const coach = new Map<string, { name: string; n: number }>();
+  for (const r of rows) {
+    for (const p of people.get(r.id) ?? []) {
+      if (p.kind === "student" && p.student_id && p.role === "awardee") students.add(p.student_id);
+      if (p.kind === "staff" && p.staff_id && p.role === "awardee") staff.add(p.staff_id);
+      if (p.kind === "staff" && p.staff_id && p.role === "coach") coach.set(p.staff_id, { name: p.name, n: (coach.get(p.staff_id)?.n ?? 0) + 1 });
+    }
+  }
+  return { students: students.size, staff: staff.size, coaches: [...coach.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "th")) };
+}

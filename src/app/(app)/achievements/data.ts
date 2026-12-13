@@ -50,3 +50,23 @@ export async function signedUrls(sb: SB, paths: (string | null | undefined)[]): 
   for (const d of data ?? []) if (d.signedUrl && d.path) out[d.path] = d.signedUrl;
   return out;
 }
+
+export type Period = { kind: "year" | "fy"; value: number; label: string };
+
+/** ปีการศึกษา (y) หรือปีงบประมาณ (fy) จาก query · ค่าเริ่มต้นปีการศึกษาปัจจุบัน */
+export function periodOf(sp: { y?: string; fy?: string }, current: number): Period {
+  const fy = Number(sp.fy);
+  if (Number.isInteger(fy) && fy >= 2500 && fy <= 2700) return { kind: "fy", value: fy, label: `ปีงบประมาณ ${fy}` };
+  const y = Number(sp.y);
+  const v = Number.isInteger(y) && y >= 2500 && y <= 2700 ? y : current;
+  return { kind: "year", value: v, label: `ปีการศึกษา ${v}` };
+}
+
+/** ผลงานที่ยืนยันแล้วในช่วงที่เลือก พร้อมผู้เกี่ยวข้อง */
+export async function verifiedIn(sb: SB, p: Period) {
+  const { data } = await sb.from("achievements").select(ACH_COLS).eq("status", "verified").eq(p.kind === "fy" ? "fiscal_year" : "year", p.value)
+    .order("award_date", { ascending: true }).limit(5000);
+  const rows = (data ?? []) as unknown as AchRow[];
+  const people = await peopleOf(sb, rows.map((r) => r.id));
+  return { rows, people };
+}

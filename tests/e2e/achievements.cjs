@@ -109,6 +109,23 @@ const TITLE = "การแข่งขันคัดลายมือ (สม
   await ad.goto(BASE + `/students/${student[1]}?tab=achievements`); await settle(ad);
   ok(await ad.getByRole("link", { name: TITLE }).count() === 1, "แท็บผลงานในหน้านักเรียน");
 
+  console.log("6) สรุป / รายงาน");
+  await hd.goto(BASE + "/achievements/summary"); await settle(hd);
+  ok(await hd.getByText("นักเรียนที่ได้รับรางวัล").first().count() === 1, "หน้าสรุปแสดงสถิติ");
+  const row = await hd.locator("table.data-table tbody tr", { hasText: "นักเรียน" }).first().innerText();
+  ok(/\t1\s*$/.test(row) || row.trim().endsWith("1"), `ตารางกลุ่ม × ระดับนับผลงานนักเรียน: ${row.replace(/\s+/g, " ")}`);
+  ok(await hd.locator("details[open]", { hasText: "1.1 ผลสัมฤทธิ์ทางวิชาการ" }).getByRole("link", { name: TITLE }).count() === 1, "ผลงานอยู่ในหลักฐาน SAR มาตรฐาน 1.1");
+  const [dl] = await Promise.all([hd.waitForEvent("download"), hd.getByRole("button", { name: "ส่งออก Excel" }).click()]);
+  const xf = require("path").join(require("fs").mkdtempSync(require("path").join(require("os").tmpdir(), "ach-e2e-")), "ach.xlsx");
+  await dl.saveAs(xf);
+  const XLSX = require("xlsx");
+  const wb = XLSX.read(require("fs").readFileSync(xf));
+  ok(wb.SheetNames.join(",") === "ผลงานทั้งหมด,รายบุคคล,สรุปตามระดับ", "Excel 3 ชีต");
+  const all = XLSX.utils.sheet_to_json(wb.Sheets["ผลงานทั้งหมด"], { header: 1 });
+  ok(all.some((r) => r[2] === TITLE && String(r[7]).includes(student[0].split(" ")[0])), "ชีตผลงานมีชื่อผลงานและผู้ได้รับ");
+  await hd.goto(BASE + "/achievements/report"); await settle(hd);
+  ok(await hd.getByText("รายงานผลงานนักเรียน ครู และสถานศึกษา").count() === 1 && await hd.getByText(TITLE).count() >= 2, "รายงาน A4 มีผลงานในส่วนนักเรียนและโรงเรียน");
+
   await browser.close();
   if (errors.length) { console.error("หน้าเว็บมีข้อผิดพลาด:\n" + errors.join("\n")); process.exit(1); }
   console.log("ผ่านทั้งหมด");

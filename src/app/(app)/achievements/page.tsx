@@ -80,7 +80,7 @@ export default async function AchievementsPage({ searchParams }: { searchParams:
             <LinkButton href="/achievements/new" variant="secondary"><Plus size={20} weight="bold" /> บันทึกผลงาน</LinkButton>
           </div>
         } />
-      <LinkTabs tabs={tabIds.map((id) => ({ id, label: labels[id], href: keep({ t: id }) }))} current={tab} />
+      <LinkTabs tabs={[...tabIds.map((id) => ({ id, label: labels[id], href: keep({ t: id }) })), { id: "summary", label: "สรุป / รายงาน", href: "/achievements/summary" }]} current={tab} />
 
       <form action={withBase("/achievements")} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="t" value={tab} />
