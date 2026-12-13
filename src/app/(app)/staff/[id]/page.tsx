@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can, getProfile, getSettings, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
-import { Badge, Card, SectionTitle } from "@/components/ui";
+import { LinkButton, Badge, Card, SectionTitle } from "@/components/ui";
 import { classroomName, gradeSort, isKindergarten, ROLES } from "@/lib/domain";
 import { formatThaiDateTime } from "@/lib/thai-date";
 import { LoginAccount, RoleEditor, SarabanRoleEditor, StaffForm, TeachingEditor, type StaffData } from "../staff-tools";
@@ -40,7 +40,8 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ id
       <PageHeader title={name} module="staff" help="staff" back="/staff"
         subtitle={<span className="flex flex-wrap items-center gap-2">{[staff.position, staff.academic_rank].filter(Boolean).join(" · ") || "ครูและบุคลากร"}
           {!staff.active && <Badge tone="red" className="bg-white">ปิดการใช้งาน</Badge>}
-          {!staff.approved && <Badge tone="amber" className="bg-white">รออนุมัติ</Badge>}</span>} />
+          {!staff.approved && <Badge tone="amber" className="bg-white">รออนุมัติ</Badge>}</span>}
+        actions={<LinkButton href={`/achievements/portfolio/${id}`} variant="secondary">แฟ้มผลงาน</LinkButton>} />
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
         <Card>
           <SectionTitle>ข้อมูลทั่วไป</SectionTitle>

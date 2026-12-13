@@ -1,0 +1,115 @@
+// E2E: ระบบผลงาน — ครูบันทึกผลงานนักเรียน + ครูผู้ฝึกสอน · สิทธิ์มองเห็นก่อน/หลังยืนยัน · ส่งคืนแก้ไข · ยืนยัน
+// · แฟ้มผลงาน · ข้อมูลสมมติทั้งหมด
+// รันหลัง scripts/local-stack/start.sh + next build && next start -p 3000 (ผู้ใช้ทดสอบ: teacher.test teacher2.test head.test admin.test)
+const { chromium } = require("playwright");
+const { execSync } = require("child_process");
+const BASE = process.env.E2E_BASE || "http://localhost:3000/sis";
+const sql = (q) => execSync(`psql "${process.env.E2E_DB || "postgres://postgres@127.0.0.1:54329/tsr_e2e"}" -Atc "${q}"`).toString().trim();
+const ok = (c, m) => { if (!c) { console.error("   ✗ " + m); process.exit(1); } console.log("   ✓ " + m); };
+
+const errors = [];
+async function login(browser, user, opts = {}) {
+  const ctx = await browser.newContext({ viewport: opts.mobile ? { width: 390, height: 844 } : { width: 1200, height: 900 }, isMobile: !!opts.mobile, hasTouch: !!opts.mobile, serviceWorkers: "block", locale: "th-TH" });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(`${user}: ${e.message}`));
+  page.on("dialog", (d) => d.accept());
+  await page.goto(BASE + "/login");
+  await page.fill("#username", user);
+  await page.fill("#password", "pass1234");
+  await page.click("button[type=submit]");
+  await page.waitForURL((u) => !u.pathname.startsWith("/sis/login"));
+  return page;
+}
+const settle = async (p) => { await p.waitForLoadState("load"); await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {}); if (await p.locator(".driver-popover").count()) await p.keyboard.press("Escape"); };
+const TITLE = "การแข่งขันคัดลายมือ (สมมติ E2E)";
+
+(async () => {
+  sql("delete from achievements where title like '%(สมมติ E2E)%'");
+  const student = sql("select s.first_name||' '||s.last_name||'|'||s.id from students s join enrollments e on e.student_id=s.id and e.year=(select max(year) from enrollments) where s.status='studying' order by s.last_name, s.first_name limit 1").split("|");
+  const browser = await chromium.launch();
+
+  console.log("1) ครูบันทึกผลงานนักเรียน (มือถือ)");
+  const t1 = await login(browser, "teacher.test", { mobile: true });
+  await t1.goto(BASE + "/achievements/new?for=student"); await settle(t1);
+  await t1.selectOption("#a-level", "province");
+  await t1.fill("#a-title", TITLE);
+  await t1.selectOption("#a-result", "gold");
+  await t1.fill("#a-org", "สพป.สมมติ");
+  // นักเรียน: ค้นด้วยชื่อ
+  await t1.fill("input[aria-label='ค้นหานักเรียน']", student[0].split(" ")[0]);
+  const pick = t1.locator("button", { hasText: student[0].split(" ")[1] }).first();
+  await pick.waitFor();
+  await pick.click();
+  // ครูผู้ฝึกสอน: ตนเอง + ครูสอง
+  await t1.getByRole("tab", { name: "ครู / บุคลากร" }).click();
+  await t1.fill("input[aria-label='ค้นหาครู']", "ครูดี");
+  await t1.locator("button", { hasText: "ครูดี" }).first().click();
+  await t1.fill("input[aria-label='ค้นหาครู']", "ครูสอง");
+  await t1.locator("button", { hasText: "ครูสอง" }).first().click();
+  ok(await t1.locator("select[aria-label*='ครูดี']").inputValue() === "coach", "ครูที่เพิ่มหลังนักเรียนตั้งเป็นครูผู้ฝึกสอนให้อัตโนมัติ");
+  await t1.locator("input[type=checkbox]").first().check(); // ผลงานโรงเรียน
+  await t1.getByRole("button", { name: /1.1 ผลสัมฤทธิ์/ }).click();
+  await t1.getByRole("button", { name: "บันทึกและส่งตรวจ" }).click();
+  await t1.waitForURL(/\/achievements\/[0-9a-f-]{36}$/);
+  await settle(t1);
+  const id = t1.url().split("/").pop();
+  ok(await t1.locator("h1", { hasText: TITLE }).count() === 1, "เปิดหน้าผลงานหลังบันทึก");
+  const db = sql(`select status||'|'||year||'|'||for_school||'|'||array_to_string(sar_standards,',')||'|'||(select count(*) from achievement_people where achievement_id=a.id) from achievements a where id='${id}'`);
+  ok(db.startsWith("submitted|") && db.includes("|true|1.1|3"), `บันทึกในฐานข้อมูล: ${db}`);
+  ok(sql(`select count(*) from achievement_people where achievement_id='${id}' and student_id='${student[1]}' and class_label is not null`) === "1", "ผูกนักเรียนพร้อมชั้นเรียน");
+
+  console.log("2) สิทธิ์มองเห็นก่อนยืนยัน");
+  const t2 = await login(browser, "teacher2.test");
+  await t2.goto(BASE + `/achievements/${id}`); await settle(t2);
+  ok(await t2.locator("h1", { hasText: TITLE }).count() === 1, "ครูผู้ฝึกสอนที่ถูกผูกเห็นผลงาน");
+  ok(await t2.getByRole("link", { name: "แก้ไข" }).count() === 0, "ผู้ถูกผูกแก้ไม่ได้");
+  const hd = await login(browser, "head.test");
+  await hd.goto(BASE + "/achievements"); await settle(hd);
+  ok(await hd.getByText(TITLE).count() === 0, "ครูอื่นไม่เห็นผลงานที่ยังไม่ยืนยัน");
+
+  console.log("3) ผู้ตรวจสอบส่งคืน → ครูแก้ → ยืนยัน");
+  const ad = await login(browser, "admin.test");
+  await ad.goto(BASE + "/achievements?t=queue"); await settle(ad);
+  ok(await ad.getByText(TITLE).count() === 1, "แท็บรอตรวจสอบมีผลงาน");
+  await ad.goto(BASE + `/achievements/${id}`); await settle(ad);
+  await ad.getByRole("button", { name: "ส่งคืนให้แก้ไข" }).click();
+  await ad.fill("textarea", "ยังไม่ได้แนบเกียรติบัตร");
+  await ad.getByRole("button", { name: "ส่งคืนให้แก้ไข" }).click();
+  await ad.getByText("ส่งคืนแล้ว: ยังไม่ได้แนบเกียรติบัตร").waitFor();
+  ok(sql(`select status from achievements where id='${id}'`) === "rejected", "สถานะส่งคืน");
+  await t1.goto(BASE + "/achievements?t=mine"); await settle(t1);
+  ok(await t1.getByText(/ถูกส่งคืนให้แก้ไข 1 รายการ/).count() === 1, "ครูเห็นแจ้งผลงานถูกส่งคืน");
+  await t1.goto(BASE + `/achievements/${id}/edit`); await settle(t1);
+  await t1.fill("#a-desc", "แนบเกียรติบัตรภายหลัง");
+  await t1.getByRole("button", { name: "บันทึกการแก้ไข" }).click();
+  await t1.waitForURL(new RegExp(`/achievements/${id}$`));
+  ok(sql(`select status from achievements where id='${id}'`) === "submitted", "แก้แล้วกลับเป็นรอตรวจ");
+  await ad.goto(BASE + `/achievements/${id}`); await settle(ad);
+  await ad.getByRole("button", { name: "ยืนยันผลงาน" }).click();
+  await ad.getByText(/^ยืนยันแล้ว · โดย/).waitFor();
+  ok(sql(`select status from achievements where id='${id}'`) === "verified", "ยืนยันแล้ว");
+
+  console.log("4) หลังยืนยัน");
+  await hd.goto(BASE + "/achievements"); await settle(hd);
+  ok(await hd.getByText(TITLE).count() === 1, "ครูทุกคนเห็นในผลงานโรงเรียน");
+  await hd.goto(BASE + "/achievements?who=student&lv=province"); await settle(hd);
+  ok(await hd.getByText(TITLE).count() === 1, "กรองผลงานนักเรียน ระดับจังหวัด");
+  await t1.goto(BASE + `/achievements/${id}`); await settle(t1);
+  ok(await t1.getByRole("link", { name: "แก้ไข" }).count() === 0, "ผู้บันทึกแก้ผลงานที่ยืนยันแล้วไม่ได้");
+
+  console.log("5) แฟ้มผลงาน");
+  const t2id = sql("select id from staff where email='teacher2.test@users.tsr-sis.local'");
+  await t2.goto(BASE + `/achievements/portfolio/${t2id}`); await settle(t2);
+  ok(await t2.getByText("ผลงานนักเรียน / ทีมที่ฝึกสอนหรือสนับสนุน").count() === 1 && await t2.getByRole("link", { name: TITLE }).count() === 1, "แฟ้มผลงานครูผู้ฝึกสอนมีผลงานนักเรียน");
+  ok(await t2.getByText(/อบรม \/ พัฒนาตนเอง \(/).count() === 1, "แฟ้มผลงานของตนเองรวมงานอบรมจากระบบอื่น");
+  await hd.goto(BASE + `/achievements/portfolio/${t2id}`); await settle(hd);
+  ok(await hd.getByText("แสดงเฉพาะเจ้าของแฟ้มและผู้บริหาร").count() === 1, "ครูอื่นไม่เห็นข้อมูลอบรม/PLC ในแฟ้มของคนอื่น");
+  await ad.goto(BASE + "/achievements/portfolio/school"); await settle(ad);
+  ok(await ad.getByRole("link", { name: TITLE }).count() === 1, "แฟ้มผลงานโรงเรียนมีผลงาน");
+  await ad.goto(BASE + `/students/${student[1]}?tab=achievements`); await settle(ad);
+  ok(await ad.getByRole("link", { name: TITLE }).count() === 1, "แท็บผลงานในหน้านักเรียน");
+
+  await browser.close();
+  if (errors.length) { console.error("หน้าเว็บมีข้อผิดพลาด:\n" + errors.join("\n")); process.exit(1); }
+  console.log("ผ่านทั้งหมด");
+})().catch((e) => { console.error(e); process.exit(1); });

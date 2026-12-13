@@ -14,6 +14,8 @@ import { InterventionForm, InterventionStatus } from "./intervention-form";
 import { ASSESSMENT_LABELS, gpa, TERM_LABEL, type AssessmentKind } from "@/lib/pp5-grades";
 import { KG_DOMAINS, KG_LEVELS } from "@/lib/kg-dev";
 import { StudentHomeCard, type StudentHome } from "@/components/home-map/student-home-card";
+import { PrintButton } from "@/components/export-button";
+import { CATEGORIES as ACH_CATEGORIES, PERSON_ROLES, headline } from "@/lib/achievements";
 
 export const metadata = { title: "ประวัตินักเรียน" };
 
@@ -32,7 +34,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const sb = await supabaseServer();
   const [profile, settings] = await Promise.all([getProfile(), getSettings()]);
-  const tab = sp.tab === "attendance" || sp.tab === "history" || sp.tab === "nutrition" || sp.tab === "care" || sp.tab === "grades" ? sp.tab : "info";
+  const tab = sp.tab === "attendance" || sp.tab === "history" || sp.tab === "nutrition" || sp.tab === "care" || sp.tab === "grades" || sp.tab === "achievements" ? sp.tab : "info";
 
   const [{ data: student }, { data: enrollData }] = await Promise.all([
     sb.from("students").select("*").eq("id", id).maybeSingle(),
@@ -78,6 +80,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           { id: "info", label: "ข้อมูลทั่วไป", href: base },
           { id: "attendance", label: "การมาเรียน", href: `${base}?tab=attendance` },
           { id: "grades", label: "ผลการเรียน", href: `${base}?tab=grades` },
+          { id: "achievements", label: "ผลงาน", href: `${base}?tab=achievements` },
           { id: "nutrition", label: "โภชนาการ", href: `${base}?tab=nutrition` },
           ...(s ? [{ id: "care", label: "ดูแลช่วยเหลือ", href: `${base}?tab=care` }] : []),
           { id: "history", label: "ห้องเรียนและสถานะ", href: `${base}?tab=history` },
@@ -90,6 +93,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       {tab === "attendance" && <AttendanceTab studentId={id} month={sp.m} base={base} />}
       {tab === "nutrition" && <NutritionTab studentId={id} />}
       {tab === "grades" && <GradesTab studentId={id} />}
+      {tab === "achievements" && <AchievementsTab studentId={id} />}
       {tab === "care" && s && current && <CareTab studentId={id} classroomId={current.classroom_id} year={settings?.current_year ?? current.year}
         name={fullName(s, true)} room={classroomName(current.classrooms)}
         school={settings?.school_lat != null && settings?.school_lng != null ? { lat: Number(settings.school_lat), lng: Number(settings.school_lng) } : null}
@@ -423,6 +427,41 @@ async function CareTab({ studentId, classroomId, year, canEdit, canView, name, r
         ) : <p className="text-muted">ยังไม่มีบันทึกการช่วยเหลือ</p>}
       </Card>
     </div>
+  );
+}
+
+/** ผลงานของนักเรียน (จากระบบผลงาน) · ครูทุกคนเห็นผลงานที่ยืนยันแล้ว ผู้บันทึกเห็นที่รอตรวจด้วย */
+async function AchievementsTab({ studentId }: { studentId: string }) {
+  const sb = await supabaseServer();
+  const { data: links } = await sb.from("achievement_people").select("achievement_id, role").eq("student_id", studentId).limit(500);
+  const roleOf = new Map(((links ?? []) as { achievement_id: string; role: string }[]).map((l) => [l.achievement_id, l.role]));
+  const { data } = roleOf.size
+    ? await sb.from("achievements").select("id, category, level, result, result_note, title, organizer, award_date, year, status").in("id", [...roleOf.keys()]).order("award_date", { ascending: false })
+    : { data: [] };
+  const rows = (data ?? []) as { id: string; category: string; level: string | null; result: string | null; result_note: string | null; title: string; organizer: string | null; award_date: string; year: number; status: string }[];
+  const years = [...new Set(rows.map((r) => r.year))];
+  return (
+    <Card className="print-card flex flex-col gap-3">
+      <SectionTitle action={<div className="no-print flex gap-2"><PrintButton /><Link href="/achievements/new?for=student" className="flex min-h-11 items-center rounded-xl px-3 font-semibold text-navy-700 hover:bg-navy-50">+ บันทึกผลงาน</Link></div>}>
+        ผลงานและรางวัล ({rows.length})
+      </SectionTitle>
+      {!rows.length && <p className="text-muted">ยังไม่มีผลงานในระบบ — ครูผู้ฝึกสอนบันทึกได้ที่เมนู “ผลงาน / แฟ้มผลงาน” แล้วเลือกนักเรียนคนนี้</p>}
+      {years.map((y) => (
+        <div key={y}>
+          <p className="font-bold text-muted">ปีการศึกษา {y}</p>
+          <ol className="flex flex-col divide-y divide-line">
+            {rows.filter((r) => r.year === y).map((r) => (
+              <li key={r.id} className="flex flex-col py-2">
+                <Link href={`/achievements/${r.id}`} className="font-semibold text-navy-700 hover:underline">{r.title}</Link>
+                <span className="text-sm">{[headline(r), ACH_CATEGORIES[r.category]?.short, r.organizer, formatThaiDate(r.award_date)].filter(Boolean).join(" · ")}
+                  {roleOf.get(r.id) !== "awardee" && <span className="text-muted"> · {PERSON_ROLES[roleOf.get(r.id) ?? ""]}</span>}
+                  {r.status !== "verified" && <span className="ml-1 font-semibold text-amber-800">(รอตรวจสอบ)</span>}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </Card>
   );
 }
 

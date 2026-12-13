@@ -23,6 +23,7 @@ export const MODULE_COLORS = {
   supervision: "#9A3412",
   pa: "#3730A3",
   plc: "#047857",
+  achievements: "#B45309",
 } as const;
 
 /** หัวหน้าจอสีประจำโมดูล พร้อมปุ่มย้อนกลับและปุ่ม ? */
