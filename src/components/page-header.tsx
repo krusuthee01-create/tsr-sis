@@ -25,6 +25,7 @@ export const MODULE_COLORS = {
   plc: "#047857",
   achievements: "#B45309",
   salary: "#134E4A",
+  report: "#7A2448",
 } as const;
 
 /** หัวหน้าจอสีประจำโมดูล พร้อมปุ่มย้อนกลับและปุ่ม ? */
