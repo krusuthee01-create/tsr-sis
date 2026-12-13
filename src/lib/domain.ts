@@ -56,6 +56,7 @@ export const ROLES: Record<string, string> = {
   guidance: "งานแนะแนว / ดูแลช่วยเหลือ",
   academic: "งานวิชาการ / ผลการเรียน",
   achievement: "ผู้ตรวจสอบผลงาน",
+  salary: "งานบุคคล / ผลเลื่อนเงินเดือน",
 };
 
 export type RecordKind = "line" | "milk" | "brush";

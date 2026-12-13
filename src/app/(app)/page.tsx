@@ -6,7 +6,7 @@ import { classroomName, fullName, shortPrefix } from "@/lib/domain";
 import { Card, Badge, SectionTitle, EmptyState, LinkButton } from "@/components/ui";
 import { HelpButton } from "@/components/help";
 import { EVENT_KIND } from "@/lib/tasks";
-import { CalendarCheck, MapPin } from "@phosphor-icons/react/dist/ssr";
+import { CalendarCheck, Coins, MapPin } from "@phosphor-icons/react/dist/ssr";
 import { DirectorInbox } from "./director-inbox";
 
 type Progress = {
@@ -92,6 +92,8 @@ export default async function HomePage() {
 
       <WorkAlerts staffId={profile?.id ?? ""} today={today} />
 
+      <SalaryAck staffId={profile?.id ?? ""} />
+
       {alerts.length > 0 && (
         <Card className="bg-pink-50">
           <SectionTitle>นักเรียนที่ควรติดตาม</SectionTitle>
@@ -145,6 +147,30 @@ export default async function HomePage() {
 }
 
 /** งานจาก ผอ.: งานของตนที่เลย/ใกล้กำหนด (ภาพรวมทั้งโรงเรียนของ ผอ. อยู่ในกล่อง "งานที่รอท่าน") */
+/** ผลเลื่อนเงินเดือนที่ประกาศแล้วแต่ยังไม่รับทราบ (ไม่แสดงตัวเลขบนหน้าแรก) */
+async function SalaryAck({ staffId }: { staffId: string }) {
+  if (!staffId) return null;
+  const sb = await supabaseServer();
+  const [{ data: res }, { data: acks }] = await Promise.all([
+    sb.from("salary_results").select("round_id, salary_rounds!inner(fiscal_year, round, status)").eq("staff_id", staffId).eq("salary_rounds.status", "published"),
+    sb.from("salary_acks").select("round_id").eq("staff_id", staffId),
+  ]);
+  const done = new Set(((acks ?? []) as { round_id: string }[]).map((a) => a.round_id));
+  const wait = ((res ?? []) as unknown as { round_id: string; salary_rounds: { fiscal_year: number; round: number } }[]).filter((r) => !done.has(r.round_id));
+  if (!wait.length) return null;
+  const r = wait.sort((a, b) => b.salary_rounds.fiscal_year - a.salary_rounds.fiscal_year || b.salary_rounds.round - a.salary_rounds.round)[0];
+  return (
+    <Link href="/salary" className="flex items-center gap-3 rounded-[var(--radius-card)] border-2 border-dashed border-teal-400 bg-white p-4 hover:bg-teal-50">
+      <Coins size={36} weight="duotone" className="shrink-0 text-[#134E4A]" />
+      <span className="flex-1">
+        <span className="block font-semibold">ผลการเลื่อนเงินเดือน ปีงบประมาณ {r.salary_rounds.fiscal_year} ครั้งที่ {r.salary_rounds.round} ประกาศแล้ว</span>
+        <span className="text-sm text-teal-900">แตะเพื่อดูผลของท่านและกดรับทราบ</span>
+      </span>
+      <CaretRight size={20} className="text-teal-700" />
+    </Link>
+  );
+}
+
 async function WorkAlerts({ staffId, today }: { staffId: string; today: string }) {
   if (!staffId) return null;
   const sb = await supabaseServer();
