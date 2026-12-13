@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildAll, buildReport, compareLevel, gradeFor, levelFor2568, normalizeGrade, parseSlipHash, readLegacy, slipHash,
+  buildAll, buildReport, chunkRows, compareLevel, gradeFor, levelFor2568, normalizeGrade, parseSlipHash, readLegacy, slipHash,
   type LegacyScore, type LegacySubject,
 } from "../src/lib/report-card.ts";
 
@@ -133,4 +133,18 @@ test("ลิงก์ QR ใช้ # และตรวจรูปแบบ", (
   assert.deepEqual(parseSlipHash("#9001-012345"), { studentCode: "9001", code: "012345" });
   assert.equal(parseSlipHash("#9001-12345"), null);
   assert.equal(parseSlipHash("#<script>-123456"), null);
+});
+
+test("แบ่งก้อนนำเข้าตามขนาดไบต์จริง (ไทย 3 ไบต์) ไม่เกิน 1 MB ของ server action", () => {
+  const row = (i: number) => ({ student_code: String(9000 + i), note: "ความสามารถพื้นฐานด้านการเรียนรู้".repeat(150) }); // ~14 KB ต่อแถว
+  const rows = Array.from({ length: 250 }, (_, i) => row(i));
+  const chunks = chunkRows(rows);
+  const enc = new TextEncoder();
+  assert.equal(chunks.flat().length, 250, "ไม่ตกหล่น");
+  for (const c of chunks) {
+    assert.ok(enc.encode(JSON.stringify(c)).length < 450_000);
+    assert.ok(c.length <= 100);
+  }
+  assert.equal(chunkRows([{ a: 1 }, { a: 2 }]).length, 1);
+  assert.deepEqual(chunkRows([]), []);
 });

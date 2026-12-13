@@ -6,11 +6,10 @@ import { FileArrowUp, ShieldCheck, UploadSimple } from "@phosphor-icons/react";
 import { Badge, Button, Card, SectionTitle } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { readWorkbook } from "@/lib/excel";
-import { buildAll, readLegacy, termLabel, type ImportRow } from "@/lib/report-card";
+import { buildAll, chunkRows, readLegacy, termLabel, type ImportRow } from "@/lib/report-card";
 import { gradeSort } from "@/lib/domain";
 import { importReports } from "../actions";
 
-const CHUNK = 80;
 
 /** แถวแบบ header:1 → อ็อบเจกต์ตามหัวคอลัมน์ */
 function toObjects(rows: unknown[][] | null): Record<string, unknown>[] | undefined {
@@ -57,13 +56,19 @@ export function ReportImportView() {
 
   const run = () => start(async () => {
     const unmatched: string[] = [];
-    let saved = 0;
+    let saved = 0, done = 0;
     setProgress({ done: 0, total: rows.length });
-    for (let i = 0; i < rows.length; i += CHUNK) {
-      const r = await importReports(year, term, rows.slice(i, i + CHUNK));
-      if (!r.ok) { toast(r.error, "error"); setProgress(null); return; }
+    for (const chunk of chunkRows(rows)) {
+      let r: Awaited<ReturnType<typeof importReports>>;
+      try {
+        r = await importReports(year, term, chunk);
+      } catch {
+        r = { ok: false, error: "ส่งข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อแล้วกดนำเข้าอีกครั้ง (นำเข้าซ้ำได้ ข้อมูลไม่ซ้อน)" };
+      }
+      if (!r.ok) { toast(saved ? `${r.error} — นำเข้าไปแล้ว ${saved} คน` : r.error, "error"); setProgress(null); router.refresh(); return; }
       saved += r.saved; unmatched.push(...r.unmatched);
-      setProgress({ done: Math.min(rows.length, i + CHUNK), total: rows.length });
+      done += chunk.length;
+      setProgress({ done, total: rows.length });
     }
     setProgress(null);
     setResult({ saved, unmatched });

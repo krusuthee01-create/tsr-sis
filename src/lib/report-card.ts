@@ -330,6 +330,23 @@ export function readLegacy(sheets: { Students?: Sheet; Subjects?: Sheet; Scores?
 
 export type ImportRow = { student_code: string; grade_level: string; data: ReportData };
 
+// ส่งทีละก้อนไม่เกิน ~400 KB (ข้อความไทย 3 ไบต์ต่ออักษร · server action รับได้ไม่เกิน 1 MB) และไม่เกิน 100 คน
+export const MAX_BYTES = 400_000;
+export const MAX_ROWS = 100;
+
+export function chunkRows<T>(rows: T[], maxBytes = MAX_BYTES, maxRows = MAX_ROWS): T[][] {
+  const enc = new TextEncoder();
+  const out: T[][] = [];
+  let cur: T[] = [], size = 0;
+  for (const r of rows) {
+    const n = enc.encode(JSON.stringify(r)).length;
+    if (cur.length && (size + n > maxBytes || cur.length >= maxRows)) { out.push(cur); cur = []; size = 0; }
+    cur.push(r); size += n;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
 /** สร้างบัตรรายงานทุกคนที่มีคะแนนในปี/ภาคนั้น */
 export function buildAll(legacy: ReturnType<typeof readLegacy>, year: number, term: number): ImportRow[] {
   const byStudent = new Map<string, LegacyScore[]>();
