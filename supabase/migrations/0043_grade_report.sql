@@ -131,7 +131,8 @@ end $$;
 
 create or replace function public.report_new_code() returns text
 language sql volatile security definer set search_path = public as $$
-  select lpad(((('x' || encode(gen_random_bytes(4), 'hex'))::bit(32)::bigint % 1000000))::text, 6, '0')
+  -- gen_random_uuid() เป็นฟังก์ชันในตัว (สุ่มแบบปลอดภัย) ไม่ต้องพึ่ง pgcrypto ใน schema extensions
+  select lpad(((('x' || left(replace(gen_random_uuid()::text, '-', ''), 8))::bit(32)::bigint % 1000000))::text, 6, '0')
 $$;
 
 -- ---------------------------------------------------------------------
