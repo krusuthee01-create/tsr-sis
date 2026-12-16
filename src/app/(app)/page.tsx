@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { CheckCircle, Drop, Tooth, ClipboardText, Warning, CaretRight, Chalkboard, GearSix, Scales, HandHeart } from "@phosphor-icons/react/dist/ssr";
 import { can, getProfile, getSettings, supabaseServer } from "@/lib/supabase/server";
 import { formatThaiDate, todayISO, addDays, formatTime } from "@/lib/thai-date";
@@ -8,6 +9,7 @@ import { HelpButton } from "@/components/help";
 import { EVENT_KIND } from "@/lib/tasks";
 import { CalendarCheck, Coins, MapPin } from "@phosphor-icons/react/dist/ssr";
 import { DirectorInbox } from "./director-inbox";
+import { withBase } from "@/lib/base-path";
 
 type Progress = {
   classroom_id: number; grade: string; room: number; students: number;
@@ -16,30 +18,13 @@ type Progress = {
 };
 
 export default async function HomePage() {
-  const sb = await supabaseServer();
+  // profile/settings ถูกดึงไว้แล้วใน layout (cache ต่อคำขอ) — หัวหน้าแสดงทันที ส่วนที่ต้องดึงข้อมูลเพิ่มทยอยแสดงทีละกล่อง
   const [profile, settings] = await Promise.all([getProfile(), getSettings()]);
   const today = todayISO();
-  const isLeader = can(profile, "admin", "executive");
   const isDirector = profile?.saraban_role === "director";
-
-  const [{ data: schoolDay }, { data: progressData }] = await Promise.all([
-    sb.rpc("is_school_day", { p_date: today }),
-    sb.rpc("daily_progress", { p_date: today }),
-  ]);
-  const progress = (progressData ?? []) as Progress[];
-  const myRooms = (profile?.homerooms ?? []).map((h) => ({ ...h, p: progress.find((p) => p.classroom_id === h.classroom_id) }));
-  const followupDays = Number(settings?.screening_rules?.followup_days ?? 14);
-  const [alerts, { data: openRound }, careDue] = await Promise.all([
-    consecutiveAbsences(sb, myRooms.map((r) => r.classroom_id), today),
-    sb.from("measurement_rounds").select("id, name, end_date").lte("start_date", today).gte("end_date", today).limit(1).maybeSingle(),
-    careFollowups(sb, myRooms.filter((r) => r.kind === "homeroom").map((r) => r.classroom_id), settings?.current_year ?? 0, addDays(today, -followupDays)),
-  ]);
-  const measured = new Map<number, number>();
-  if (openRound && myRooms.length) {
-    const { data: m } = await sb.from("measurements").select("classroom_id").eq("round_id", openRound.id).in("classroom_id", myRooms.map((r) => r.classroom_id));
-    for (const r of m ?? []) measured.set(r.classroom_id, (measured.get(r.classroom_id) ?? 0) + 1);
-  }
+  const myRooms = profile?.homerooms ?? [];
   const firstName = profile ? `${shortPrefix(profile.prefix)}${profile.first_name}` : "";
+  const staffId = profile?.id ?? "";
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
@@ -57,6 +42,66 @@ export default async function HomePage() {
         </div>
       </div>
 
+      {isDirector && <Suspense fallback={<BoxSkeleton />}><SoftDirectorInbox today={today} /></Suspense>}
+
+      <Suspense fallback={<BoxSkeleton tall />}>
+        <SoftHomeToday today={today} />
+      </Suspense>
+
+      <Suspense fallback={null}><SoftSchedule staffId={staffId} today={today} /></Suspense>
+      <Suspense fallback={null}><SoftWorkAlerts staffId={staffId} today={today} /></Suspense>
+      <Suspense fallback={null}><SoftSalaryAck staffId={staffId} /></Suspense>
+
+      <Suspense fallback={null}><SoftStudentAlerts today={today} /></Suspense>
+    </div>
+  );
+}
+
+/** ห่อกล่องบนหน้าแรก: ถ้ากล่องใดดึงข้อมูลไม่สำเร็จ ซ่อนกล่องนั้น (หรือแสดง fallback) แทนการล่มทั้งหน้า */
+function soft<P extends object>(name: string, C: (p: P) => Promise<React.ReactNode>, onError: React.ReactNode = null) {
+  return async function Soft(p: P) {
+    try {
+      return await C(p);
+    } catch (e) {
+      console.error(`home:${name}`, e);
+      return onError;
+    }
+  };
+}
+
+function BoxSkeleton({ tall = false }: { tall?: boolean }) {
+  return <div className={`animate-pulse rounded-[var(--radius-card)] bg-slate-200/70 ${tall ? "h-44" : "h-24"}`} aria-hidden />;
+}
+
+const LoadFailed = (
+  <Card className="flex flex-wrap items-center gap-3 bg-amber-50">
+    <Warning size={28} weight="duotone" className="text-amber-700" />
+    <p className="flex-1 text-amber-950">โหลดข้อมูลงานวันนี้ไม่สำเร็จ (สัญญาณหรือเซิร์ฟเวอร์ช้าชั่วคราว)</p>
+    <a href={withBase("/")} className="min-h-11 rounded-xl bg-navy-700 px-4 py-2.5 font-semibold text-white">โหลดใหม่</a>
+  </Card>
+);
+
+/** งานวันนี้ของห้องที่เป็นครูที่ปรึกษา + การชั่งน้ำหนัก + ภาพรวมทุกห้อง (ผู้บริหาร) */
+async function HomeToday({ today }: { today: string }) {
+  const sb = await supabaseServer();
+  const [profile, settings] = await Promise.all([getProfile(), getSettings()]);
+  const isLeader = can(profile, "admin", "executive");
+  const isDirector = profile?.saraban_role === "director";
+  const [{ data: schoolDay }, { data: progressData }, { data: openRound }] = await Promise.all([
+    sb.rpc("is_school_day", { p_date: today }),
+    sb.rpc("daily_progress", { p_date: today }),
+    sb.from("measurement_rounds").select("id, name, end_date").lte("start_date", today).gte("end_date", today).limit(1).maybeSingle(),
+  ]);
+  const progress = (progressData ?? []) as Progress[];
+  const myRooms = (profile?.homerooms ?? []).map((h) => ({ ...h, p: progress.find((p) => p.classroom_id === h.classroom_id) }));
+  const measured = new Map<number, number>();
+  if (openRound && myRooms.length) {
+    const { data: m } = await sb.from("measurements").select("classroom_id").eq("round_id", openRound.id).in("classroom_id", myRooms.map((r) => r.classroom_id));
+    for (const r of m ?? []) measured.set(r.classroom_id, (measured.get(r.classroom_id) ?? 0) + 1);
+  }
+
+  return (
+    <>
       {can(profile, "admin") && (!settings?.current_year || schoolDay === null) && (
         <Card className="flex items-center gap-3 border-2 border-amber-300 bg-amber-50">
           <GearSix size={32} weight="duotone" className="text-amber-700" />
@@ -64,8 +109,6 @@ export default async function HomePage() {
           <LinkButton href="/settings" variant="primary">ไปตั้งค่า</LinkButton>
         </Card>
       )}
-
-      {isDirector && <DirectorInbox today={today} />}
 
       {!schoolDay && (
         <Card className="bg-sky-50 text-sky-950">วันนี้ไม่ใช่วันเรียนตามปฏิทินของโรงเรียน (เสาร์-อาทิตย์ วันหยุด หรือนอกภาคเรียน)</Card>
@@ -88,12 +131,31 @@ export default async function HomePage() {
         );
       })}
 
-      <MyScheduleToday staffId={profile?.id ?? ""} today={today} />
+      {!myRooms.length && !isLeader && !isDirector && (
+        <EmptyState icon={<Chalkboard size={48} weight="duotone" className="text-sky-600" />} title="ท่านยังไม่ได้เป็นครูที่ปรึกษาของห้องใด"
+          action={<LinkButton href="/attendance/subject" variant="primary">เช็กชื่อประจำวิชา</LinkButton>}>
+          ถ้าท่านเป็นครูที่ปรึกษา แจ้งผู้ดูแลระบบให้กำหนดห้องที่หน้า &ldquo;ห้องเรียน&rdquo;
+        </EmptyState>
+      )}
 
-      <WorkAlerts staffId={profile?.id ?? ""} today={today} />
+      {isLeader && <SchoolToday progress={progress} schoolDay={!!schoolDay} />}
+    </>
+  );
+}
 
-      <SalaryAck staffId={profile?.id ?? ""} />
-
+/** นักเรียนที่ขาดเรียนติดกัน + กลุ่มเสี่ยงที่ยังไม่มีบันทึกช่วยเหลือ (เฉพาะห้องของครู) */
+async function StudentAlerts({ today }: { today: string }) {
+  const [profile, settings] = await Promise.all([getProfile(), getSettings()]);
+  const rooms = profile?.homerooms ?? [];
+  if (!rooms.length) return null;
+  const sb = await supabaseServer();
+  const followupDays = Number(settings?.screening_rules?.followup_days ?? 14);
+  const [alerts, careDue] = await Promise.all([
+    consecutiveAbsences(sb, rooms.map((r) => r.classroom_id), today),
+    careFollowups(sb, rooms.filter((r) => r.kind === "homeroom").map((r) => r.classroom_id), settings?.current_year ?? 0, addDays(today, -followupDays)),
+  ]);
+  return (
+    <>
       {alerts.length > 0 && (
         <Card className="bg-pink-50">
           <SectionTitle>นักเรียนที่ควรติดตาม</SectionTitle>
@@ -133,18 +195,16 @@ export default async function HomePage() {
           </ul>
         </Card>
       )}
-
-      {!myRooms.length && !isLeader && !isDirector && (
-        <EmptyState icon={<Chalkboard size={48} weight="duotone" className="text-sky-600" />} title="ท่านยังไม่ได้เป็นครูที่ปรึกษาของห้องใด"
-          action={<LinkButton href="/attendance/subject" variant="primary">เช็กชื่อประจำวิชา</LinkButton>}>
-          ถ้าท่านเป็นครูที่ปรึกษา แจ้งผู้ดูแลระบบให้กำหนดห้องที่หน้า &ldquo;ห้องเรียน&rdquo;
-        </EmptyState>
-      )}
-
-      {isLeader && <SchoolToday progress={progress} schoolDay={!!schoolDay} />}
-    </div>
+    </>
   );
 }
+
+const SoftHomeToday = soft("today", HomeToday, LoadFailed);
+const SoftStudentAlerts = soft("alerts", StudentAlerts);
+const SoftSchedule = soft("schedule", MyScheduleToday);
+const SoftWorkAlerts = soft("work", WorkAlerts);
+const SoftSalaryAck = soft("salary", SalaryAck);
+const SoftDirectorInbox = soft("director", DirectorInbox);
 
 /** งานจาก ผอ.: งานของตนที่เลย/ใกล้กำหนด (ภาพรวมทั้งโรงเรียนของ ผอ. อยู่ในกล่อง "งานที่รอท่าน") */
 /** ผลเลื่อนเงินเดือนที่ประกาศแล้วแต่ยังไม่รับทราบ (ไม่แสดงตัวเลขบนหน้าแรก) */
