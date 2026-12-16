@@ -125,7 +125,8 @@ export function AppShell({ profile, schoolName, children }: { profile: Profile; 
               // ลิงก์ไปอีกระบบ: <a> ธรรมดา แท็บเดิม
               return item.external
                 ? <a key={item.href} href={item.href} className={cls}>{body}</a>
-                : <Link key={item.href} href={item.href} className={cls}>{body}</Link>;
+                // ปิดเมนูทันทีที่แตะ: ถ้าแตะหน้าที่เปิดอยู่แล้ว (เช่น หน้าแรก) path ไม่เปลี่ยน เมนูจะไม่ปิดเอง
+                : <Link key={item.href} href={item.href} className={cls} onClick={() => setMenuOpen(false)}>{body}</Link>;
             })}
           </div>
           <div className="px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"><UserBox name={name} roles={profile.roles} /></div>
