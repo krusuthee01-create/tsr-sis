@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowSquareOut, CheckCircle, FileText, LinkSimple, PaperPlaneTilt, Trash, ArrowUUpLeft } from "@phosphor-icons/react";
+import { ArrowSquareOut, CheckCircle, FileText, LinkSimple, PaperPlaneTilt, Trash, ArrowUUpLeft, UploadSimple, X } from "@phosphor-icons/react";
 import { Badge, Button, Field } from "@/components/ui";
 import { withBase } from "@/lib/base-path";
 import { formatThaiDateTime } from "@/lib/thai-date";
@@ -77,8 +77,17 @@ export function SubmitForm({ year, open, defaultArea }: { year: number; open: Re
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="ไฟล์เอกสาร" htmlFor="pa-file" hint="PDF Word Excel PowerPoint หรือรูปภาพ ไม่เกิน 30 MB">
-          <input id="pa-file" type="file" accept={PA_ACCEPT} className="field-input file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:font-semibold file:text-indigo-800"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <div className="flex min-h-12 items-center gap-2 rounded-xl border-[1.5px] border-slate-300 bg-white p-1.5 focus-within:border-indigo-700 focus-within:ring-2 focus-within:ring-indigo-200">
+            <label htmlFor="pa-file" className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-50 px-3 font-semibold text-indigo-800 hover:bg-indigo-100">
+              <UploadSimple size={18} aria-hidden /> เลือกไฟล์
+            </label>
+            <span className={`min-w-0 flex-1 truncate text-sm ${file ? "" : "text-muted"}`}>{file ? file.name : "ยังไม่ได้เลือกไฟล์"}</span>
+            {file && (
+              <button type="button" aria-label={`เอา ${file.name} ออก`} onClick={() => setFile(null)} className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"><X size={18} /></button>
+            )}
+            <input id="pa-file" type="file" accept={PA_ACCEPT} className="sr-only"
+              onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+          </div>
         </Field>
         <Field label="หรือ ลิงก์ (Canva, YouTube, Google Drive, Google Sites)" htmlFor="pa-url" hint="ไม่บังคับ หากแนบไฟล์แล้ว">
           <input id="pa-url" type="url" inputMode="url" className="field-input" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} />

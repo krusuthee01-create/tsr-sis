@@ -16,6 +16,8 @@ const ICONS: Record<EvidenceIcon, Icon> = {
 };
 
 const date = (d: string | null) => (d ? formatThaiDate(d) : "-");
+/** แถวรายการที่กดได้ทั้งแถว สูงอย่างน้อย 44px */
+const ROW = "-mx-2 flex min-h-11 flex-col justify-center rounded-xl px-2 py-1.5 hover:bg-slate-50";
 
 export function EvidencePanel({ data, grouped = true }: { data: StaffEvidence | null; grouped?: boolean }) {
   if (!data) return <p className="text-sm text-muted">ดึงหลักฐานจากระบบไม่สำเร็จ</p>;
@@ -26,8 +28,8 @@ export function EvidencePanel({ data, grouped = true }: { data: StaffEvidence | 
         const I = ICONS[c.icon];
         return (
           <li key={c.key}>
-            <Link href={c.href} className="flex h-full min-h-20 items-start gap-2 rounded-2xl border-[1.5px] border-slate-200 bg-white p-3 hover:border-teal-400">
-              <I size={24} className="mt-0.5 shrink-0 text-teal-700" aria-hidden />
+            <Link href={c.href} className="flex h-full min-h-20 flex-col gap-1 rounded-2xl border-[1.5px] border-slate-200 bg-white p-3 hover:border-teal-400 sm:flex-row sm:items-start sm:gap-2">
+              <I size={24} className="shrink-0 text-teal-700 sm:mt-0.5" aria-hidden />
               <span className="min-w-0">
                 <span className="block text-xs font-semibold text-muted">{c.label}</span>
                 <span className="block font-display text-lg font-bold">{c.value}</span>
@@ -62,11 +64,11 @@ export function EvidencePanel({ data, grouped = true }: { data: StaffEvidence | 
             {items.length > 0 && (
               <ItemList title="งานที่ส่งในระบบ">
                 {items.map((w) => (
-                  <li key={w.id} className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-xs text-muted">{date(w.date)}</span>
-                    <span className="text-xs text-muted">{WORK_KIND_LABEL[w.kind] ?? w.kind}</span>
-                    <Link href={`/work/${w.id}`} className="font-semibold text-navy-700 underline-offset-2 hover:underline">{w.title}</Link>
-                    <span className="text-xs text-muted">{WORK_STATUS_LABEL[w.status] ?? w.status}</span>
+                  <li key={w.id}>
+                    <Link href={`/work/${w.id}`} className={ROW}>
+                      <span className="font-semibold text-navy-700">{w.title}</span>
+                      <span className="text-xs text-muted">{date(w.date)} · {WORK_KIND_LABEL[w.kind] ?? w.kind} · {WORK_STATUS_LABEL[w.status] ?? w.status}</span>
+                    </Link>
                   </li>
                 ))}
               </ItemList>
@@ -75,9 +77,9 @@ export function EvidencePanel({ data, grouped = true }: { data: StaffEvidence | 
               <ItemList title="ผลการนิเทศที่ประกาศแล้ว">
                 {sup.map((s) => (
                   <li key={s.id}>
-                    <span className="text-xs text-muted">{date(s.date)}</span>{" "}
-                    <Link href={`/supervision/${s.id}`} className="font-semibold text-navy-700 underline-offset-2 hover:underline">
-                      {s.percent != null ? `${Number(s.percent)}%` : "ดูผล"}{s.rating ? ` · ${s.rating}` : ""}
+                    <Link href={`/supervision/${s.id}`} className={ROW}>
+                      <span className="font-semibold text-navy-700">{s.percent != null ? `${Number(s.percent)}%` : "ดูผล"}{s.rating ? ` · ${s.rating}` : ""}</span>
+                      <span className="text-xs text-muted">{date(s.date)}</span>
                     </Link>
                   </li>
                 ))}
@@ -104,7 +106,7 @@ function ItemList({ title, children }: { title: string; children: React.ReactNod
   return (
     <div>
       <p className="mb-1 font-bold">{title}</p>
-      <ul className="flex flex-col gap-1">{children}</ul>
+      <ul className="flex flex-col gap-0.5">{children}</ul>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { CheckCircle, Drop, Tooth, ClipboardText, Warning, CaretRight, Chalkboar
 import { can, getProfile, getSettings, supabaseServer } from "@/lib/supabase/server";
 import { formatThaiDate, todayISO, addDays, formatTime } from "@/lib/thai-date";
 import { classroomName, fullName, shortPrefix } from "@/lib/domain";
-import { Card, Badge, SectionTitle, EmptyState, LinkButton } from "@/components/ui";
+import { Card, Badge, SectionTitle, LinkButton } from "@/components/ui";
 import { HelpButton } from "@/components/help";
 import { EVENT_KIND } from "@/lib/tasks";
 import { CalendarCheck, Coins, MapPin } from "@phosphor-icons/react/dist/ssr";
@@ -137,10 +137,14 @@ async function HomeToday({ today }: { today: string }) {
       })}
 
       {!myRooms.length && !isLeader && !isDirector && (
-        <EmptyState icon={<Chalkboard size={48} weight="duotone" className="text-sky-600" />} title="ท่านยังไม่ได้เป็นครูที่ปรึกษาของห้องใด"
-          action={<LinkButton href="/attendance/subject" variant="primary">เช็กชื่อประจำวิชา</LinkButton>}>
-          ถ้าท่านเป็นครูที่ปรึกษา แจ้งผู้ดูแลระบบให้กำหนดห้องที่หน้า &ldquo;ห้องเรียน&rdquo;
-        </EmptyState>
+        <Card className="flex flex-wrap items-center gap-3">
+          <Chalkboard size={32} weight="duotone" className="shrink-0 text-sky-600" aria-hidden />
+          <div className="min-w-0 flex-1 basis-48">
+            <p className="font-semibold">ท่านยังไม่ได้เป็นครูที่ปรึกษาของห้องใด</p>
+            <p className="text-sm text-muted">ถ้าเป็นครูที่ปรึกษา แจ้งผู้ดูแลระบบให้กำหนดห้องที่หน้า &ldquo;ห้องเรียน&rdquo;</p>
+          </div>
+          <LinkButton href="/attendance/subject" variant="secondary" className="ml-auto">เช็กชื่อประจำวิชา</LinkButton>
+        </Card>
       )}
 
       {isLeader && <SchoolToday progress={progress} schoolDay={!!schoolDay} />}

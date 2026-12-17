@@ -105,12 +105,17 @@ async function fillPa2(page, lv, [m, qn, ql]) {
   await t.goto(BASE + "/pa");
   await t.getByText("คณะกรรมการประเมินของฉัน").waitFor();
   ok(await t.getByText(`หลักฐานจากระบบ ปีงบประมาณ ${Y}`).count() === 1, "ครูเห็นหลักฐานของตนเองในหน้า PA");
+  ok(!(await t.getByText("ด้านที่ 1 การจัดการเรียนรู้").isVisible()), "หลักฐานของครูพับไว้ ฟอร์มส่งงานอยู่ใกล้ด้านบน");
+  await t.getByText(`หลักฐานจากระบบ ปีงบประมาณ ${Y}`).click();
+  ok(await t.getByText("ด้านที่ 1 การจัดการเรียนรู้").isVisible(), "กดหัวการ์ดแล้วขยายดูหลักฐานตามด้านได้");
+  ok(await t.getByText("ยังไม่ได้เลือกไฟล์").count() === 1, "ช่องแนบไฟล์เป็นภาษาไทย");
   ok(await t.getByText("ผู้ทรงคุณวุฒิสมมติ").count() > 0, "ครูเห็นรายชื่อกรรมการของตนเอง");
   await t.locator("input[name=round][value=PA3]").check();
   ok(await t.getByRole("button", { name: /PA3 ปิดรับ|PA3 หมด/ }).isDisabled(), "PA3 ปิดรับ: ปุ่มส่งใช้ไม่ได้");
   await t.locator("input[name=round][value=PA1]").check();
   await t.fill("#pa-title", "ข้อตกลงในการพัฒนางาน (สมมติ)");
   await t.setInputFiles("#pa-file", { name: "pa1-สมมติ.pdf", mimeType: "application/pdf", buffer: PDF });
+  ok(await t.getByText("pa1-สมมติ.pdf").count() > 0, "แสดงชื่อไฟล์ที่เลือก");
   await t.getByRole("button", { name: "ส่ง PA1" }).click();
   ok(await waitSql(`select count(*) from pa_submissions where staff_id = '${tid}' and round = 'PA1' and drive_file_id is not null`, "1", 30000) === "1", "ส่ง PA1 พร้อมไฟล์ (Drive จำลอง)");
   await t.locator("input[name=round][value=PA2]").check();

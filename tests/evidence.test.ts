@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY_EVIDENCE, paDomainGroups, paFiscalRange, type StaffEvidence } from "../src/lib/evidence.ts";
+import { EMPTY_EVIDENCE, evidenceSummary, paDomainGroups, paFiscalRange, type StaffEvidence } from "../src/lib/evidence.ts";
 
 test("paFiscalRange: ปีงบ 2569 = 1 ต.ค. 2568 ถึง 30 ก.ย. 2569", () => {
   assert.deepEqual(paFiscalRange(2569), { from: "2025-10-01", to: "2026-09-30" });
@@ -30,4 +30,17 @@ test("ไม่มีข้อมูล: ทุกการ์ดเป็น 0 
   const g = paDomainGroups(EMPTY_EVIDENCE);
   assert.equal(g[0].cards[0].value, "0 ชิ้น");
   assert.equal(g[0].cards[3].sub, "ยังไม่มีผลประกาศ");
+});
+
+test("evidenceSummary: สรุปสั้นบรรทัดเดียวสำหรับหัวการ์ดที่พับไว้", () => {
+  const e: StaffEvidence = {
+    ...EMPTY_EVIDENCE,
+    lesson_plan: { submitted: 1, approved: 1, returned: 0 },
+    post_teaching: { submitted: 2, approved: 0, returned: 0 },
+    plc: { count: 1, hours: 1 },
+    achievements: 1,
+    worklogs: 3,
+  };
+  assert.deepEqual(evidenceSummary(e), ["แผนฯ 1", "บันทึกหลังสอน 2", "บันทึกงาน 3 วัน", "PLC 1 ชม.", "ผลงาน 1"]);
+  assert.deepEqual(evidenceSummary(EMPTY_EVIDENCE), []);
 });

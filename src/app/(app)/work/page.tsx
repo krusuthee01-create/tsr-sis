@@ -48,7 +48,7 @@ export default async function WorkPage({ searchParams }: { searchParams: Promise
       <PageHeader title="ส่งแผน / บันทึก / สื่อ / วิจัย" module="work" help="work"
         subtitle={reviewer ? "ตรวจและอนุมัติแผนการจัดการเรียนรู้ บันทึกหลังสอน สื่อ และงานวิจัยในชั้นเรียน" : "ส่งแผนการจัดการเรียนรู้ บันทึกหลังสอน สื่อ และงานวิจัยในชั้นเรียนให้ผู้บริหารตรวจ"}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>a]:justify-center">
             <LinkButton href="/work/new?kind=lesson_plan" variant="secondary"><Plus size={20} weight="bold" /> ส่งแผนฯ</LinkButton>
             <LinkButton href="/work/new?kind=post_teaching" variant="secondary"><Plus size={20} weight="bold" /> ส่งบันทึกฯ</LinkButton>
             <LinkButton href="/work/new?kind=teaching_media" variant="secondary"><Plus size={20} weight="bold" /> ส่งสื่อฯ</LinkButton>

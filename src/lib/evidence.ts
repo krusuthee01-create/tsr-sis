@@ -72,3 +72,18 @@ export function paDomainGroups(e: StaffEvidence): EvidenceGroup[] {
     },
   ];
 }
+
+/** สรุปสั้นบรรทัดเดียว (ข้ามรายการที่เป็น 0) — ใช้เป็นหัวของการ์ดหลักฐานที่พับไว้ */
+export function evidenceSummary(e: StaffEvidence): string[] {
+  const parts: [number, string][] = [
+    [n(e.lesson_plan?.submitted), "แผนฯ %"],
+    [n(e.post_teaching?.submitted), "บันทึกหลังสอน %"],
+    [n(e.teaching_media?.submitted), "สื่อ %"],
+    [(e.supervision ?? []).length, "นิเทศ % ครั้ง"],
+    [n(e.worklogs), "บันทึกงาน % วัน"],
+    [n(e.training?.hours), "อบรม % ชม."],
+    [n(e.plc?.hours), "PLC % ชม."],
+    [n(e.achievements), "ผลงาน %"],
+  ];
+  return parts.filter(([v]) => v > 0).map(([v, t]) => t.replace("%", String(v)));
+}

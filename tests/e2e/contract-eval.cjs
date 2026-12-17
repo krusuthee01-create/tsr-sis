@@ -178,7 +178,8 @@ async function pickAll(page, prefix, v) {
   ok(await tp.getByText("ด้านการจัดการเรียนรู้").count() > 0, "ครูเห็นคะแนนรายด้าน");
   await noHScroll(tp, "หน้าผล 390px");
   await tp.getByRole("button", { name: "รับทราบผลการประเมิน" }).click();
-  await tp.getByText("รับทราบผลการประเมินแล้ว").waitFor();
+  // ข้อความสถานะชั่วคราวอาจถูกแทนทันทีเมื่อหน้ารีเฟรช — รอสถานะสุดท้าย "รับทราบแล้วเมื่อ …"
+  await tp.getByText(/รับทราบผลการประเมินแล้ว|รับทราบแล้วเมื่อ/).first().waitFor();
   ok(sql(`select acknowledged_at is not null from ct_results where round_id = '${round}' and staff_id = '${t1}'`) === "t", "บันทึกการรับทราบแล้ว");
 
   step("6) พิมพ์ A4 และสรุป");

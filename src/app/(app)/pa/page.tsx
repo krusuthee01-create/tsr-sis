@@ -182,7 +182,7 @@ function Mine({ year, me, isMember, settings, status, people, externals, subs, c
         {result && (
           <div className={`mt-3 flex flex-wrap items-center gap-3 rounded-2xl p-3 ${result.passed ? "bg-green-50" : "bg-red-50"}`}>
             <SealCheck size={32} weight="fill" className={result.passed ? "text-green-700" : "text-red-700"} aria-hidden />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-56">
               <p className="font-bold">ผลการประเมิน: {result.passed ? "ผ่านเกณฑ์" : "ไม่ผ่านเกณฑ์"} · คะแนนเฉลี่ย {fmt2(result.avg)}</p>
               <p className="text-sm">{result.acknowledged_at ? "รับทราบผลแล้ว" : "โปรดเปิดดูรายละเอียดและกดรับทราบผล"}</p>
             </div>
@@ -191,7 +191,7 @@ function Mine({ year, me, isMember, settings, status, people, externals, subs, c
         )}
       </Card>
 
-      <PaEvidenceCard staffId={me} year={year} note="ข้อมูลจากระบบอื่นที่กรรมการเห็นด้วย ใช้ประกอบการเขียนรายงาน PA2 ได้ ไม่ต้องแนบซ้ำ" />
+      <PaEvidenceCard staffId={me} year={year} note="ข้อมูลจากระบบอื่นที่กรรมการเห็นด้วย ใช้ประกอบการเขียนรายงาน PA2 ได้ ไม่ต้องแนบซ้ำ" collapsed />
 
       <Card>
         <SectionTitle>ส่งงาน วPA ปีงบประมาณ {year}</SectionTitle>
