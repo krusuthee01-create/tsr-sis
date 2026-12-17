@@ -4,10 +4,11 @@ import { ATTENDANCE_URL, PORTAL_URL } from "../lib/portal-links.ts";
 export type NavItem = {
   href: string;
   label: string;
-  icon: "home" | "check" | "subject" | "students" | "rooms" | "staff" | "reports" | "audit" | "settings" | "manual" | "nutrition" | "care" | "grades" | "sar" | "switch" | "timeclock" | "saraban" | "tasks" | "calendar" | "worklog" | "work" | "library" | "research" | "training" | "supervision" | "pa" | "plc" | "achievements" | "salary" | "report";
+  icon: "home" | "check" | "subject" | "students" | "rooms" | "staff" | "reports" | "audit" | "settings" | "manual" | "nutrition" | "care" | "grades" | "sar" | "switch" | "timeclock" | "saraban" | "tasks" | "calendar" | "worklog" | "work" | "library" | "research" | "training" | "supervision" | "pa" | "plc" | "achievements" | "salary" | "report" | "contract";
   color: string;
   roles?: string[]; // ไม่ระบุ = ทุกคน
   needsTeaching?: boolean;
+  flag?: string; // แสดงเฉพาะเมื่อผู้ใช้มีสิทธิ์พิเศษนี้ (เช่น contract_eval = เกี่ยวข้องกับการประเมินครูอัตราจ้าง)
   external?: boolean; // ลิงก์ไปอีกระบบ: ใช้ <a href> แท็บเดิม ไม่ใช่ next/link และไม่เป็นเมนูที่เลือกอยู่
 };
 
@@ -42,6 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/achievements", label: "ผลงาน / แฟ้มผลงาน", icon: "achievements", color: "#FCD34D" },
   { href: "/salary", label: "แจ้งผลเลื่อนเงินเดือน", icon: "salary", color: "#99F6E4" },
   { href: "/pa", label: "ส่งงาน / ประเมิน วPA", icon: "pa", color: "#A5B4FC" },
+  { href: "/contract-eval", label: "ประเมินครูอัตราจ้าง", icon: "contract", color: "#5EEAD4", flag: "contract_eval" },
   { href: "/worklog", label: "บันทึกการปฏิบัติงาน", icon: "worklog", color: "#BEF264" },
   { href: "/audit", label: "ประวัติการแก้ไข", icon: "audit", color: "#E2E8F0", roles: ["admin", "executive"] },
   { href: "/settings", label: "ตั้งค่าระบบ", icon: "settings", color: "#E2E8F0", roles: ["admin"] },
@@ -51,8 +53,8 @@ export const NAV_ITEMS: NavItem[] = [
 
 export const BOTTOM_NAV = ["/", "/attendance", "/students", "/reports"];
 
-export function navFor(roles: string[]): NavItem[] {
-  return NAV_ITEMS.filter((i) => !i.roles || i.roles.some((r) => roles.includes(r)));
+export function navFor(roles: string[], flags: string[] = []): NavItem[] {
+  return NAV_ITEMS.filter((i) => (!i.roles || i.roles.some((r) => roles.includes(r))) && (!i.flag || flags.includes(i.flag)));
 }
 
 export function isActive(pathname: string, href: string): boolean {

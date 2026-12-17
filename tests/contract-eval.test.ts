@@ -57,3 +57,11 @@ test("ctFolderSteps: โฟลเดอร์ Drive ตามปีและค�
   assert.throws(() => ctFolderSteps(1999, id, "ก"));
   assert.throws(() => ctFolderSteps(2569, "../x", "ก"));
 });
+
+test("เมนูประเมินครูอัตราจ้างเห็นเฉพาะผู้เกี่ยวข้อง", async () => {
+  const { navFor } = await import("../src/components/nav-items.ts");
+  assert.ok(!navFor(["teacher"]).some((i) => i.href === "/contract-eval"));
+  assert.ok(!navFor(["admin"]).some((i) => i.href === "/contract-eval"));
+  const item = navFor(["teacher"], ["contract_eval"]).find((i) => i.href === "/contract-eval");
+  assert.equal(item?.label, "ประเมินครูอัตราจ้าง");
+});
