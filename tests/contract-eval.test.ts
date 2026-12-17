@@ -45,3 +45,15 @@ test("ข้อเสนอเริ่มต้นตามคะแนน", ()
   assert.ok(isRecommendation("renew"));
   assert.ok(!isRecommendation("fire"));
 });
+
+test("ctFolderSteps: โฟลเดอร์ Drive ตามปีและครู", async () => {
+  const { ctFolderSteps } = await import("../src/app/(app)/contract-eval/folders.ts");
+  const id = "c7f17719-d569-4232-8d5c-795422348416";
+  assert.deepEqual(ctFolderSteps(2569, id, "นางครู/ทดสอบ"), [
+    { path: "ct", name: "SIS - ประเมินครูอัตราจ้าง" },
+    { path: "ct/2569", name: "ปี 2569" },
+    { path: `ct/2569/${id}`, name: "นางครู ทดสอบ" },
+  ]);
+  assert.throws(() => ctFolderSteps(1999, id, "ก"));
+  assert.throws(() => ctFolderSteps(2569, "../x", "ก"));
+});
