@@ -1,6 +1,6 @@
 // กล่อง "งานที่รอท่าน" บนหน้าแรกของ ผอ.: รวมแผนฯ/บันทึกหลังสอน/สื่อ/วิจัย/รายงานพัฒนาตนเองรอตรวจ คำขอไฟล์วิจัย หนังสือรอพิจารณา และงานที่ครูติดปัญหา/เลยกำหนด
 import Link from "next/link";
-import { Books, CaretRight, Certificate, ChalkboardTeacher, CheckCircle, ClipboardText, DownloadSimple, EnvelopeSimple, Exam, FileText, NotePencil, Warning } from "@phosphor-icons/react/dist/ssr";
+import { Books, CaretRight, Certificate, ChalkboardTeacher, CheckCircle, ClipboardText, DownloadSimple, EnvelopeSimple, Exam, FileText, NotePencil, UserCheck, Warning } from "@phosphor-icons/react/dist/ssr";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card } from "@/components/ui";
 import { StaffAvatar } from "@/components/staff-avatar";
@@ -27,6 +27,7 @@ export async function DirectorInbox({ today }: { today: string }) {
     // ผอ. เป็นผู้นิเทศเอง: เอกสารรอตรวจ + ถึงวันนิเทศแล้วแต่ยังไม่ประกาศผล
     sb.from("supervision_bookings").select("doc_status, obs_date, updated_at").eq("supervisor_id", meId ?? "").eq("status", "confirmed").limit(200),
   ]);
+  const ct = await contractEvalTodo(sb, typeof meId === "string" ? meId : null);
   const supQ = (supQueue ?? []) as { created_at: string }[];
   const supTodo = ((supMine ?? []) as { doc_status: string | null; obs_date: string }[]).filter((b) => b.doc_status === "pending" || b.obs_date <= today);
 
@@ -57,6 +58,10 @@ export async function DirectorInbox({ today }: { today: string }) {
     { href: "/work/requests", icon: DownloadSimple, label: "คำขอดาวน์โหลดวิจัย", n: reqRows.length, old: oldestDays(reqRows[0]?.created_at) },
     { href: "/saraban?f=todo", icon: EnvelopeSimple, label: "หนังสือรอพิจารณา", n: bookTotal, old: oldestDays(bookRows.reduce<string | null>((m, b) => (!m || b.received_at < m ? b.received_at : m), null)) },
     { href: "/tasks", icon: ClipboardText, label: "งานติดปัญหา / เลยกำหนด", n: late + blocked, old: null },
+    ...(ct ? [
+      { href: "/contract-eval", icon: UserCheck, label: "ครูอัตราจ้าง: รอท่านให้คะแนน", n: ct.toScore, old: null },
+      { href: "/contract-eval", icon: UserCheck, label: "ครูอัตราจ้าง: รอประกาศผล", n: ct.toPublish, old: null },
+    ] : []),
   ];
   const total = tiles.reduce((s, t) => s + t.n, 0);
 
@@ -139,4 +144,27 @@ export async function DirectorInbox({ today }: { today: string }) {
       )}
     </Card>
   );
+}
+
+/** ประเมินครูอัตราจ้าง (รอบล่าสุดที่เปิดแล้ว): ครูที่ส่งแล้วแต่ท่านยังไม่ให้คะแนน · ครูที่กรรมการให้คะแนนครบแต่ยังไม่ประกาศ */
+async function contractEvalTodo(sb: Awaited<ReturnType<typeof supabaseServer>>, me: string | null) {
+  const { data: round } = await sb.from("ct_rounds").select("id").neq("status", "draft").order("year", { ascending: false }).limit(1).maybeSingle();
+  if (!round) return null;
+  const [{ data: mem }, { data: comm }, { data: sc }, { data: res }] = await Promise.all([
+    sb.from("ct_members").select("staff_id, self_status").eq("round_id", round.id),
+    sb.from("ct_committees").select("staff_id, slot, member_staff").eq("round_id", round.id),
+    sb.from("ct_scores").select("staff_id, slot").eq("round_id", round.id),
+    sb.from("ct_results").select("staff_id").eq("round_id", round.id),
+  ]);
+  const committees = (comm ?? []) as { staff_id: string; slot: number; member_staff: string }[];
+  const scored = new Set(((sc ?? []) as { staff_id: string; slot: number }[]).map((s) => `${s.staff_id}:${s.slot}`));
+  const published = new Set(((res ?? []) as { staff_id: string }[]).map((r) => r.staff_id));
+  const members = (mem ?? []) as { staff_id: string; self_status: string }[];
+  const toScore = members.filter((m) => m.self_status === "submitted" && !published.has(m.staff_id)
+    && committees.some((c) => c.staff_id === m.staff_id && c.member_staff === me && !scored.has(`${c.staff_id}:${c.slot}`))).length;
+  const toPublish = members.filter((m) => {
+    const cs = committees.filter((c) => c.staff_id === m.staff_id);
+    return !published.has(m.staff_id) && cs.length > 0 && cs.every((c) => scored.has(`${c.staff_id}:${c.slot}`));
+  }).length;
+  return { toScore, toPublish };
 }
