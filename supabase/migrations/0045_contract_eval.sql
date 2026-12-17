@@ -136,7 +136,7 @@ create or replace function public.ct_involved() returns boolean
 language sql stable security definer set search_path = public as $$
   select ct_is_admin()
       or exists (select 1 from ct_members m join ct_rounds r on r.id = m.round_id where m.staff_id = my_staff_id() and r.status <> 'draft')
-      or exists (select 1 from ct_committees where member_staff = my_staff_id())
+      or exists (select 1 from ct_committees c join ct_rounds r on r.id = c.round_id where c.member_staff = my_staff_id() and r.status <> 'draft')
 $$;
 
 create or replace function public.ct_log(p_key text, p_action text, p_note text) returns void

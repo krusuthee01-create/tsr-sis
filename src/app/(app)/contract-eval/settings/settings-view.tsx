@@ -192,7 +192,7 @@ export function CommitteeTable({ roundId, rows, staff }: { roundId: string; rows
   if (!rows.length) return <p className="text-sm text-muted">เพิ่มรายชื่อผู้รับการประเมินก่อน</p>;
   return (
     <ul className="flex flex-col divide-y divide-slate-100">
-      {rows.map((r) => <CommitteeLine key={`${r.staff_id}-${r.members.join()}`} roundId={roundId} row={r} staff={staff} />)}
+      {rows.map((r) => <CommitteeLine key={r.staff_id} roundId={roundId} row={r} staff={staff} />)}
     </ul>
   );
 }

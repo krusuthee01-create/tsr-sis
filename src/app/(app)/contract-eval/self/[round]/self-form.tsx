@@ -44,11 +44,15 @@ export function FileList({ files, onDelete }: { files: CtFile[]; onDelete?: (f: 
   );
 }
 
-export function SelfForm({ roundId, form, initial, status, submittedAt, returnNote, readOnly, roundOpen, files }: {
+export function SelfForm({ roundId, form, initial, status: statusProp, submittedAt, returnNote, readOnly: readOnlyProp, roundOpen, files }: {
   roundId: string; form: CtForm; initial: SelfData; status: SelfStatus; submittedAt: string | null; returnNote: string | null;
   readOnly: boolean; roundOpen: boolean; files: CtFile[];
 }) {
   const router = useRouter();
+  // ส่งสำเร็จแล้วล็อกฟอร์มทันที ไม่ต้องรอหน้ารีเฟรช
+  const [justSubmitted, setJustSubmitted] = useState(false);
+  const status: SelfStatus = justSubmitted ? "submitted" : statusProp;
+  const readOnly = readOnlyProp || justSubmitted;
   const [items, setItems] = useState<Record<string, number>>(initial.items ?? {});
   const [notes, setNotes] = useState<Record<string, string>>(initial.notes ?? {});
   const [summary, setSummary] = useState(initial.summary ?? "");
@@ -68,7 +72,7 @@ export function SelfForm({ roundId, form, initial, status, submittedAt, returnNo
     try {
       const r = await saveSelf(roundId, payload(), submit);
       if (!r.ok) setError(r.error);
-      else { setMsg(submit ? "ส่งการประเมินตนเองแล้ว" : "บันทึกร่างแล้ว"); router.refresh(); }
+      else { setMsg(submit ? "ส่งการประเมินตนเองแล้ว" : "บันทึกร่างแล้ว"); if (submit) setJustSubmitted(true); router.refresh(); }
     } catch { setError("บันทึกไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่"); }
     finally { setBusy(null); }
   }

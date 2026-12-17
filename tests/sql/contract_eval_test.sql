@@ -63,6 +63,12 @@ do $$ begin
   raise exception 'รอบร่างต้องประเมินตนเองไม่ได้';
 exception when object_not_in_prerequisite_state then null; end $$;
 
+-- รอบร่าง: กรรมการยังไม่เห็นเมนู
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
+do $$ begin
+  if public.ct_involved() then raise exception 'รอบร่าง: กรรมการต้องยังไม่เกี่ยวข้อง'; end if;
+end $$;
+
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
 select public.ct_set_round_status((select rid from ids), 'open');
 
