@@ -104,6 +104,7 @@ async function fillPa2(page, lv, [m, qn, ql]) {
   const t = await login(browser, "teacher.test", true);
   await t.goto(BASE + "/pa");
   await t.getByText("คณะกรรมการประเมินของฉัน").waitFor();
+  ok(await t.getByText(`หลักฐานจากระบบ ปีงบประมาณ ${Y}`).count() === 1, "ครูเห็นหลักฐานของตนเองในหน้า PA");
   ok(await t.getByText("ผู้ทรงคุณวุฒิสมมติ").count() > 0, "ครูเห็นรายชื่อกรรมการของตนเอง");
   await t.locator("input[name=round][value=PA3]").check();
   ok(await t.getByRole("button", { name: /PA3 ปิดรับ|PA3 หมด/ }).isDisabled(), "PA3 ปิดรับ: ปุ่มส่งใช้ไม่ได้");
@@ -150,6 +151,19 @@ async function fillPa2(page, lv, [m, qn, ql]) {
   await c2.goto(BASE + "/pa?t=evaluate");
   await c2.getByRole("link", { name: /ประเมินตามแบบ PA2/ }).click();
   await c2.waitForURL(`**/pa/evaluate/${Y}/${tid}`);
+  // แฟ้มหลักฐานกลาง: กรรมการ (ครูทั่วไป) เห็นหลักฐานของครูในปีงบประมาณ และเปิดงานต้นทางได้
+  const evTitle = "บันทึกหลังสอนสมมติ (หลักฐาน e2e)";
+  sql(`delete from work_submissions where title = '${evTitle}'`);
+  const evId = sql(`insert into work_submissions (kind, staff_id, year, term, title, status, submitted_at) values ('post_teaching', '${tid}', ${Y - 1}, 2, '${evTitle}', 'pending', '${Y - 544}-12-01') returning id`).split("\n")[0];
+  await c2.reload();
+  await c2.getByText(`หลักฐานจากระบบ ปีงบประมาณ ${Y}`).waitFor();
+  ok(await c2.getByText("ด้านที่ 3 การพัฒนาตนเองและวิชาชีพ").count() > 0, "กรรมการเห็นหลักฐานจัดตามด้าน PA2");
+  await c2.getByText(/ดูรายการทั้งหมด/).click();
+  await c2.getByRole("link", { name: evTitle }).click();
+  await c2.waitForURL(`**/work/${evId}`);
+  await c2.getByText(evTitle).first().waitFor();
+  ok(true, "กรรมการเปิดงานต้นทางของครูที่ตนประเมินได้");
+  await c2.goto(BASE + `/pa/evaluate/${Y}/${tid}`);
   await c2.getByRole("button", { name: /บันทึกการประเมิน/ }).click();
   ok(await c2.getByText(/ยังกรอกไม่ครบ/).count() > 0, "บันทึกไม่ได้เมื่อกรอกไม่ครบ");
   await fillPa2(c2, 4, [18, 9, 9]);

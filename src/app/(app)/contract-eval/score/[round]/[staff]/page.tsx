@@ -3,9 +3,10 @@ import { getProfile, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { Card, SectionTitle } from "@/components/ui";
 import { StaffAvatar } from "@/components/staff-avatar";
-import { SELF_STATUS, type Evidence as EvidenceData, type SelfData } from "@/lib/contract-eval";
+import { SELF_STATUS, type SelfData } from "@/lib/contract-eval";
+import type { StaffEvidence } from "@/lib/evidence";
+import { EvidencePanel } from "@/components/evidence-panel";
 import { isCtAdmin, myStaffId, nameOf, thaiDate, type Person, type Round } from "../../../data";
-import { Evidence } from "../../../evidence";
 import type { CtFile } from "../../../self/[round]/self-form";
 import { ScoreForm, type SlotScore } from "./score-form";
 
@@ -33,7 +34,7 @@ export default async function ScorePage({ params }: { params: Promise<{ round: s
   if (!round || !member || !person || (!mySlot && !admin) || (round as Round).status === "draft" && !admin) redirect("/contract-eval");
   const r = round as Round;
   const m = member as { self: SelfData; self_status: keyof typeof SELF_STATUS; submitted_at: string | null };
-  const { data: ev } = await sb.rpc("ct_evidence", { p_round: id, p_staff: staffId });
+  const { data: ev } = await sb.rpc("staff_evidence", { p_staff: staffId, p_from: r.start_date, p_to: r.end_date });
   const scores: SlotScore[] = ((sc ?? []) as { slot: number; items: Record<string, number>; total: number; comment: string | null }[]).map((s) => ({
     slot: s.slot, items: s.items, total: Number(s.total), comment: s.comment ?? "",
     name: (() => { const c = committees.find((x) => x.slot === s.slot)?.member; return c ? nameOf(c) : `กรรมการคนที่ ${s.slot}`; })(),
@@ -54,7 +55,7 @@ export default async function ScorePage({ params }: { params: Promise<{ round: s
       </Card>
       <Card>
         <SectionTitle>หลักฐานจากระบบ (ช่วงวันที่ของรอบ)</SectionTitle>
-        <Evidence data={(ev as EvidenceData | null) ?? null} />
+        <EvidencePanel data={(ev as StaffEvidence | null) ?? null} grouped={false} />
       </Card>
       <ScoreForm roundId={r.id} staffId={staffId} form={r.form} self={m.self ?? {}} selfSubmitted={m.self_status === "submitted"}
         files={(files ?? []) as CtFile[]} mySlot={mySlot} scores={scores} published={Boolean(res)} />

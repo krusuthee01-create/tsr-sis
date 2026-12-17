@@ -6,6 +6,7 @@ import { formatThaiDate, todayISO } from "@/lib/thai-date";
 import { formQuestions, periodText, type FormItem, type Question } from "@/lib/supervision";
 import { fullName, type StaffName } from "../../../work/data";
 import { EvaluateForm } from "./evaluate-form";
+import { SupWorkEvidence } from "../work-evidence";
 
 export const metadata = { title: "บันทึกผลการนิเทศ" };
 
@@ -15,7 +16,7 @@ export default async function EvaluatePage({ params }: { params: Promise<{ id: s
   const sb = await supabaseServer();
   const [profile, { data: b }, { data: e }, { data: active }] = await Promise.all([
     getProfile(),
-    sb.from("supervision_bookings").select("id, staff_id, supervisor_id, status, obs_date, period, start_time, end_time, room_label, subject_label, teacher:staff!supervision_bookings_staff_id_fkey(prefix, first_name, last_name)").eq("id", id).maybeSingle(),
+    sb.from("supervision_bookings").select("id, staff_id, supervisor_id, status, year, term, obs_date, period, start_time, end_time, room_label, subject_label, teacher:staff!supervision_bookings_staff_id_fkey(prefix, first_name, last_name)").eq("id", id).maybeSingle(),
     sb.from("supervision_evaluations").select("status, form_id, questions, scores, strengths, improvements, suggestions").eq("booking_id", id).maybeSingle(),
     sb.from("supervision_forms").select("id, name, items, excellent, very_good, good").eq("active", true).maybeSingle(),
   ]);
@@ -30,6 +31,7 @@ export default async function EvaluatePage({ params }: { params: Promise<{ id: s
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <PageHeader title="บันทึกผลการนิเทศ" module="supervision" back={`/supervision/${id}`} help="supervision"
         subtitle={`${teacher} · ${b.subject_label} ${b.room_label} · ${formatThaiDate(b.obs_date as string)} ${periodText(b.period as number | null, b.start_time as string, b.end_time as string)}`} />
+      <Card><SupWorkEvidence bookingId={id} term={b.term as number} year={b.year as number} /></Card>
       {questions.length ? (
         <EvaluateForm id={id} formName={(form?.name as string) ?? "แบบประเมิน"} questions={questions} canPublish={(b.obs_date as string) <= todayISO()}
           thresholds={{ excellent: Number(form?.excellent ?? 90), very_good: Number(form?.very_good ?? 80), good: Number(form?.good ?? 70) }}

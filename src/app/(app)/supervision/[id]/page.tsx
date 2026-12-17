@@ -9,6 +9,7 @@ import { photoSrc } from "../photo-src";
 import { BOOKING_STATUS, RATING_TONE, docStatusOf, isBookingStatus, nextStep, periodText, type Question, type Section } from "@/lib/supervision";
 import { fullName, type StaffName } from "../../work/data";
 import { BOOKING_SELECT, canViewAllSup, isCoordinator, type BookingRow } from "../data";
+import { SupWorkEvidence } from "./work-evidence";
 import { AcknowledgeForm, CancelDelete, DecidePanel, DocsForm, FileList, PhotoUpload, ReviewDocs, UnpublishButton, type FileItem } from "./sup-actions";
 
 export const metadata = { title: "รายละเอียดการนิเทศ" };
@@ -134,6 +135,7 @@ export default async function SupervisionDetail({ params }: { params: Promise<{ 
           {b.doc_note && <p className="text-sm text-slate-700">หมายเหตุจากครู: {b.doc_note}</p>}
           <FileList files={fileItems(docs)} bookingId={id} canRemove={canEditDocs} />
           {!docs.length && !plan && !b.video_url && <p className="text-sm text-muted">ยังไม่มีเอกสาร</p>}
+          <SupWorkEvidence bookingId={id} term={b.term} year={b.year} />
           {canEditDocs && (
             <DocsForm id={id} counts={counts} plans={((myPlans ?? []) as { id: string; title: string; year: number; term: number }[]).map((p) => ({ id: p.id, title: `${p.title} (${p.term}/${p.year})` }))}
               initial={{ video_url: b.video_url ?? "", plan_work_id: b.plan_work_id ?? "", doc_note: b.doc_note ?? "" }} />

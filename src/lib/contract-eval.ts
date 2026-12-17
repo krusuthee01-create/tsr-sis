@@ -111,9 +111,3 @@ export const SELF_STATUS = { draft: "ยังไม่ส่ง", submitted: "�
 export type SelfStatus = keyof typeof SELF_STATUS;
 
 export type SelfData = { items?: Record<string, number>; notes?: Record<string, string>; summary?: string };
-
-export type Evidence = {
-  plans: { submitted: number; approved: number; returned: number };
-  training_hours: number; plc_hours: number; achievements: number;
-  supervision: { date: string; percent: number | null }[]; worklogs: number;
-};

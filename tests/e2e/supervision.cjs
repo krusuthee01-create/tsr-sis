@@ -168,8 +168,12 @@ function nextSaturday(from) {
   await s.goto(BASE + `/supervision/${id}`);
   await s.getByRole("button", { name: "เอกสารผ่าน" }).click();
   ok(await waitSql(`select doc_status from supervision_bookings where id = '${id}'`, "passed") === "passed", "เอกสารผ่าน");
+  sql("delete from work_submissions where title = 'บันทึกหลังสอนสมมติ (นิเทศ e2e)'");
+  sql(`insert into work_submissions (kind, staff_id, year, term, title, status, submitted_at) values ('post_teaching', '${tid}', ${year}, ${term}, 'บันทึกหลังสอนสมมติ (นิเทศ e2e)', 'pending', now())`);
   await s.reload();
   ok(await s.getByRole("link", { name: "ประเมิน", exact: true }).count() === 1, "ผู้นิเทศเห็นปุ่มประเมิน");
+  await s.getByText(`งานของครูในภาคเรียน ${term}/${year}`).waitFor();
+  ok(await s.getByRole("link", { name: "บันทึกหลังสอนสมมติ (นิเทศ e2e)" }).count() === 1, "ผู้นิเทศเห็นงานของครูในภาคเรียนเดียวกัน");
 
   step("ผู้นิเทศ: บันทึกร่างก่อนวันนิเทศ (ประกาศไม่ได้)");
   await s.goto(BASE + `/supervision/${id}/evaluate`);

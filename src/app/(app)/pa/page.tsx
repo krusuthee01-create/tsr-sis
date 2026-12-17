@@ -13,6 +13,7 @@ import {
   type CommitteeRow, type ExternalRow, type Person, type ResultRow, type SB, type SubRow,
 } from "./data";
 import { SubList, SubmitForm, type SubItem } from "./views";
+import { PaEvidenceCard } from "./evidence-card";
 
 export const metadata = { title: "ส่งงาน / ประเมิน วPA" };
 
@@ -189,6 +190,8 @@ function Mine({ year, me, isMember, settings, status, people, externals, subs, c
           </div>
         )}
       </Card>
+
+      <PaEvidenceCard staffId={me} year={year} note="ข้อมูลจากระบบอื่นที่กรรมการเห็นด้วย ใช้ประกอบการเขียนรายงาน PA2 ได้ ไม่ต้องแนบซ้ำ" />
 
       <Card>
         <SectionTitle>ส่งงาน วPA ปีงบประมาณ {year}</SectionTitle>

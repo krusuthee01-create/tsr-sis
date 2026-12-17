@@ -12,6 +12,7 @@ import {
   type CommitteeRow, type ExternalRow, type Person, type ResultRow, type ScoreRow, type SubRow,
 } from "../../../data";
 import { ConfirmBox, Pa2Form } from "../../pa2-form";
+import { PaEvidenceCard } from "../../../evidence-card";
 
 export const metadata = { title: "ประเมินตามแบบ PA2" };
 
@@ -90,6 +91,8 @@ export default async function EvaluatePage({ params, searchParams }: { params: P
           </div>
         </div>
       </Card>
+
+      <PaEvidenceCard staffId={staffId} year={year} note="ใช้ประกอบการพิจารณาเท่านั้น ระบบไม่ได้คิดเป็นคะแนน" />
 
       {admin && (
         <Card>
