@@ -28,6 +28,11 @@ const SUBJECT = "ภาษาไทยสมมติ";
 async function login(browser, user, mobile) {
   const ctx = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block" } : { viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
   const page = await ctx.newPage();
+  // หน้าในระบบแสดงผลแบบสตรีม (loading.tsx): รอให้เนื้อหาแสดงและพร้อมใช้งานก่อนตรวจ
+  for (const fn of ["goto", "reload"]) {
+    const orig = page[fn].bind(page);
+    page[fn] = async (...args) => { const r = await orig(...args); await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {}); return r; };
+  }
   page.on("pageerror", (e) => errors.push(`${user}: ${e.message}`));
   page.on("dialog", (d) => d.accept(d.type() === "prompt" ? "เหตุผลทดสอบ" : undefined));
   await page.goto(BASE + "/login");
