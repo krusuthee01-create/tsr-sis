@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaffAvatar } from "@/components/staff-avatar";
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 import { can, getProfile, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
@@ -10,13 +11,13 @@ import { StaffImport } from "./staff-import";
 
 export const metadata = { title: "ทะเบียนครู" };
 
-type Staff = { id: string; prefix: string | null; first_name: string; last_name: string; position: string | null; academic_rank: string | null; learning_area: string | null; phone: string | null; email: string | null; username: string | null; roles: string[]; approved: boolean; active: boolean; user_id: string | null };
+type Staff = { id: string; prefix: string | null; first_name: string; last_name: string; position: string | null; academic_rank: string | null; learning_area: string | null; phone: string | null; email: string | null; username: string | null; roles: string[]; approved: boolean; active: boolean; user_id: string | null; photo_file_id: string | null };
 
 export default async function StaffPage() {
   const sb = await supabaseServer();
   const profile = await getProfile();
   const isAdmin = can(profile, "admin");
-  const { data } = await sb.from("staff").select("id, prefix, first_name, last_name, position, academic_rank, learning_area, phone, email, username, roles, approved, active, user_id").order("first_name");
+  const { data } = await sb.from("staff").select("id, prefix, first_name, last_name, position, academic_rank, learning_area, phone, email, username, roles, approved, active, user_id, photo_file_id").order("first_name");
   const all = (data ?? []) as Staff[];
   const pending = all.filter((s) => !s.approved && s.active);
   const active = all.filter((s) => s.approved && s.active);
@@ -52,7 +53,7 @@ export default async function StaffPage() {
           {active.map((s) => (
             <li key={s.id}>
               <Link href={`/staff/${s.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-sky-50">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 font-display font-semibold text-sky-900">{s.first_name.slice(0, 1)}</span>
+                <StaffAvatar person={s} size="md" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{name(s)}</span>
                   <span className="block truncate text-sm text-muted">{[s.position, s.academic_rank, s.learning_area].filter(Boolean).join(" · ") || "-"}</span>

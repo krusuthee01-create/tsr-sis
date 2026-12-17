@@ -10,6 +10,8 @@ import { EVENT_KIND } from "@/lib/tasks";
 import { CalendarCheck, Coins, MapPin } from "@phosphor-icons/react/dist/ssr";
 import { DirectorInbox } from "./director-inbox";
 import { withBase } from "@/lib/base-path";
+import { EditableAvatar } from "@/components/staff-photo-editor";
+import { PhotoPrompt } from "./photo-prompt";
 
 type Progress = {
   classroom_id: number; grade: string; room: number; students: number;
@@ -30,17 +32,20 @@ export default async function HomePage() {
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
       <div className="no-print relative overflow-hidden rounded-[1.5rem] bg-navy-700 px-5 pb-6 pt-5 text-white">
         <div className="absolute -right-16 -top-20 size-56 rounded-full bg-sky-brand/30" aria-hidden />
-        <div className="relative flex items-start gap-3">
-          <div className="flex-1">
+        <div className="relative flex items-center gap-4">
+          {profile && <EditableAvatar person={profile} size="xl" self ring compact />}
+          <div className="min-w-0 flex-1">
             <p className="text-sm text-sky-200">{formatThaiDate(today, "weekday")}{settings?.current_year ? ` · ปีการศึกษา ${settings.current_year}` : ""}</p>
             <h1 className="text-2xl font-semibold">สวัสดี {firstName}</h1>
             <p className="mt-1 text-sky-100">
               {myRooms.length ? `ครูที่ปรึกษา ${myRooms.map((r) => classroomName(r)).join(", ")}` : "ยินดีต้อนรับสู่ระบบสารสนเทศนักเรียน"}
             </p>
           </div>
-          <HelpButton topic="home" tone="dark" />
+          <div className="self-start"><HelpButton topic="home" tone="dark" /></div>
         </div>
       </div>
+
+      {profile && !profile.photo_file_id && <PhotoPrompt person={profile} />}
 
       {isDirector && <Suspense fallback={<BoxSkeleton />}><SoftDirectorInbox today={today} /></Suspense>}
 

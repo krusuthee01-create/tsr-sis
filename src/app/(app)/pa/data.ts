@@ -40,7 +40,7 @@ export const SCORE_SELECT = "staff_id, slot, evaluator_staff, evaluator_external
 export type ResultRow = { staff_id: string; avg: number; passed: boolean; confirmed_at: string; acknowledged_at: string | null; legacy: boolean };
 
 export type Person = StaffName & { id: string; position: string | null; academic_rank: string | null; learning_area: string | null };
-export const PERSON_SELECT = "id, prefix, first_name, last_name, position, academic_rank, learning_area";
+export const PERSON_SELECT = "id, prefix, first_name, last_name, position, academic_rank, learning_area, photo_file_id";
 
 /** ชื่อกรรมการ (บุคลากรหรือผู้ทรงคุณวุฒิภายนอก) */
 export function memberName(c: Pick<CommitteeRow, "member_staff" | "member_external"> | undefined, staff: Map<string, Person>, ext: Map<number, ExternalRow>) {

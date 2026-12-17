@@ -19,13 +19,13 @@ export default async function ClassroomsPage({ searchParams }: { searchParams: P
     sb.from("academic_years").select("year").order("year", { ascending: false }),
     sb.from("classrooms").select("id, grade, room").eq("year", year),
     sb.from("enrollments").select("classroom_id").eq("year", year),
-    sb.from("homeroom_assignments").select("id, classroom_id, kind, staff(id, prefix, first_name, last_name)"),
+    sb.from("homeroom_assignments").select("id, classroom_id, kind, staff(id, prefix, first_name, last_name, photo_file_id)"),
     sb.from("staff").select("id, prefix, first_name, last_name").eq("approved", true).eq("active", true).order("first_name"),
   ]);
   const classrooms = ((classData ?? []) as { id: number; grade: string; room: number }[]).sort((a, b) => gradeSort(a.grade) - gradeSort(b.grade) || a.room - b.room);
   const counts = new Map<number, number>();
   for (const e of enroll ?? []) counts.set(e.classroom_id, (counts.get(e.classroom_id) ?? 0) + 1);
-  type HR = { id: number; classroom_id: number; kind: "homeroom" | "assistant"; staff: { id: string; prefix: string | null; first_name: string; last_name: string } };
+  type HR = { id: number; classroom_id: number; kind: "homeroom" | "assistant"; staff: { id: string; prefix: string | null; first_name: string; last_name: string; photo_file_id: string | null } };
   const hrs = (homerooms ?? []) as unknown as HR[];
   const current = classrooms.find((c) => String(c.id) === sp.c) ?? classrooms[0];
 
@@ -71,7 +71,7 @@ export default async function ClassroomsPage({ searchParams }: { searchParams: P
           {current && (
             <div className="flex flex-col gap-4">
               <HomeroomEditor classroomId={current.id} title={classroomName(current)}
-                assigned={hrs.filter((x) => x.classroom_id === current.id).map((x) => ({ id: x.id, kind: x.kind, name: `${x.staff.prefix ?? ""}${x.staff.first_name} ${x.staff.last_name}` }))}
+                assigned={hrs.filter((x) => x.classroom_id === current.id).map((x) => ({ id: x.id, kind: x.kind, name: `${x.staff.prefix ?? ""}${x.staff.first_name} ${x.staff.last_name}`, person: x.staff }))}
                 staff={(staff ?? []).map((s) => ({ id: s.id, name: `${s.prefix ?? ""}${s.first_name} ${s.last_name}` }))} />
               <RosterManager classroomId={current.id} title={classroomName(current)} roster={roster}
                 classrooms={classrooms.filter((c) => c.id !== current.id).map((c) => ({ id: c.id, name: classroomName(c) }))} />

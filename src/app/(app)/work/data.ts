@@ -29,5 +29,5 @@ export async function termContext(p?: string): Promise<{ options: TermOpt[]; cur
 export const canReviewWork = (p: Profile | null) => p?.saraban_role === "director";
 export const canViewAllWork = (p: Profile | null) => canReviewWork(p) || Boolean(p?.roles.some((r) => ["admin", "executive", "academic"].includes(r)));
 
-export type StaffName = { prefix: string | null; first_name: string; last_name: string };
+export type StaffName = { prefix: string | null; first_name: string; last_name: string; id?: string; photo_file_id?: string | null };
 export const fullName = (s: StaffName | null | undefined) => (s ? `${s.prefix ?? ""}${s.first_name} ${s.last_name}`.trim() : "-");

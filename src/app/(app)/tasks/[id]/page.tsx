@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaffAvatar } from "@/components/staff-avatar";
 import { notFound } from "next/navigation";
 import { PencilSimple, Paperclip, Tray } from "@phosphor-icons/react/dist/ssr";
 import { getProfile, supabaseServer } from "@/lib/supabase/server";
@@ -17,7 +18,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const [profile, sb] = await Promise.all([getProfile(), supabaseServer()]);
   const { data: t } = await sb.from("tasks")
-    .select("id, title, detail, priority, due_date, cancelled, created_at, source_book_id, work_groups(name), creator:staff!tasks_created_by_fkey(prefix, first_name, last_name), task_assignees(staff_id, status, progress, done_at, staff(prefix, first_name, last_name))")
+    .select("id, title, detail, priority, due_date, cancelled, created_at, source_book_id, work_groups(name), creator:staff!tasks_created_by_fkey(prefix, first_name, last_name), task_assignees(staff_id, status, progress, done_at, staff(id, prefix, first_name, last_name, photo_file_id))")
     .eq("id", id).maybeSingle();
   if (!t) notFound();
   const { data: ups } = await sb.from("task_updates").select("id, staff_id, status, progress, note, files, created_at, staff(prefix, first_name, last_name)").eq("task_id", id).order("created_at");
@@ -61,7 +62,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         <ul className="flex flex-col gap-2">
           {assignees.map((a) => (
             <li key={a.staff_id} className="flex flex-wrap items-center gap-2">
-              <span className="min-w-40 flex-1">{nameOf(a.staff)}{a.staff_id === profile?.id ? " (ท่าน)" : ""}</span>
+              <span className="flex min-w-40 flex-1 items-center gap-2"><StaffAvatar person={a.staff} size="sm" />{nameOf(a.staff)}{a.staff_id === profile?.id ? " (ท่าน)" : ""}</span>
               <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-100" aria-hidden><div className="h-full bg-teal-600" style={{ width: `${a.progress}%` }} /></div>
               <span className="w-10 text-right text-sm">{a.progress}%</span>
               <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: TASK_STATUS[a.status].bg, color: TASK_STATUS[a.status].fg }}>{TASK_STATUS[a.status].label}</span>

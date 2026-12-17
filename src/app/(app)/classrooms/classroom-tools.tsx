@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { StaffAvatar, type AvatarPerson } from "@/components/staff-avatar";
 import { useRouter } from "next/navigation";
 import { Plus, Trash, SortAscending } from "@phosphor-icons/react";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -41,7 +42,7 @@ export function AddClassroom({ year }: { year: number }) {
 }
 
 export function HomeroomEditor({ classroomId, title, assigned, staff }: {
-  classroomId: number; title: string; assigned: { id: number; kind: string; name: string }[]; staff: { id: string; name: string }[];
+  classroomId: number; title: string; assigned: { id: number; kind: string; name: string; person?: AvatarPerson }[]; staff: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -70,6 +71,7 @@ export function HomeroomEditor({ classroomId, title, assigned, staff }: {
         {assigned.length === 0 && <li className="rounded-xl bg-amber-50 px-3 py-2.5 text-amber-950">ยังไม่มีครูที่ปรึกษา — ห้องนี้จะยังเช็กชื่อไม่ได้</li>}
         {assigned.map((a) => (
           <li key={a.id} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2">
+            <StaffAvatar person={a.person} size="md" />
             <span className="flex-1 font-semibold">{a.name}</span>
             <Badge tone={a.kind === "homeroom" ? "blue" : "gray"}>{a.kind === "homeroom" ? "ครูที่ปรึกษา" : "ครูพี่เลี้ยง"}</Badge>
             <button type="button" aria-label={`นำ ${a.name} ออก`} onClick={() => remove(a.id)} className="rounded-lg p-2 text-red-700 hover:bg-red-50"><Trash size={20} /></button>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AvatarStack, type AvatarPerson } from "@/components/staff-avatar";
 import { ClipboardText, Plus, Warning, CaretRight } from "@phosphor-icons/react/dist/ssr";
 import { getProfile, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
@@ -8,14 +9,14 @@ import { TASK_STATUS, dueInfo, overallStatus, type TaskStatus } from "@/lib/task
 
 export const metadata = { title: "ติดตามงาน" };
 
-type Assignee = { staff_id: string; status: TaskStatus; progress: number; staff: { prefix: string | null; first_name: string; last_name: string } | null };
+type Assignee = { staff_id: string; status: TaskStatus; progress: number; staff: { id: string; prefix: string | null; first_name: string; last_name: string; photo_file_id: string | null } | null };
 type TaskRow = {
   id: string; title: string; priority: string; due_date: string | null; cancelled: boolean; created_at: string;
   group_id: number | null; work_groups: { name: string } | null; task_assignees: Assignee[];
 };
 type Workload = { staff_id: string; name: string; open_tasks: number; overdue: number; done_tasks: number; blocked: number };
 
-const TASK_SELECT = "id, title, priority, due_date, cancelled, created_at, group_id, work_groups(name), task_assignees(staff_id, status, progress, staff(prefix, first_name, last_name))";
+const TASK_SELECT = "id, title, priority, due_date, cancelled, created_at, group_id, work_groups(name), task_assignees(staff_id, status, progress, staff(id, prefix, first_name, last_name, photo_file_id))";
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<{ t?: string; g?: string; s?: string }> }) {
   const sp = await searchParams;
@@ -163,11 +164,12 @@ function toItem(t: TaskRow & { overall: TaskStatus }): Item {
   return {
     id: t.id, title: t.title, priority: t.priority, due: t.due_date, group: t.work_groups?.name, status: t.overall, cancelled: t.cancelled,
     progress: n ? Math.round(t.task_assignees.reduce((s, a) => s + a.progress, 0) / n) : 0,
+    faces: t.task_assignees.map((a) => a.staff).filter((x): x is NonNullable<typeof x> => !!x),
     people: t.task_assignees.map((a) => a.staff ? `${a.staff.first_name}` : "").filter(Boolean).join(", ") + (n > 1 ? ` (เสร็จ ${done}/${n})` : ""),
   };
 }
 
-type Item = { id: string; title: string; priority: string; due: string | null; group?: string; status: TaskStatus; progress: number; people?: string; cancelled?: boolean };
+type Item = { id: string; title: string; priority: string; due: string | null; group?: string; status: TaskStatus; progress: number; people?: string; faces?: AvatarPerson[]; cancelled?: boolean };
 
 function TaskList({ items, today, showPeople }: { items: Item[]; today: string; showPeople?: boolean }) {
   return (
@@ -192,6 +194,7 @@ function TaskList({ items, today, showPeople }: { items: Item[]; today: string; 
                   {showPeople && t.people && <span>· {t.people}</span>}
                 </div>
               </div>
+              {showPeople && t.faces && t.faces.length > 0 && <span className="hidden sm:inline-flex"><AvatarStack people={t.faces} max={4} size="sm" /></span>}
               <CaretRight size={20} className="shrink-0 text-slate-400" />
             </Link>
           </li>

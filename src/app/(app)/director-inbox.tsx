@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Books, CaretRight, Certificate, ChalkboardTeacher, CheckCircle, ClipboardText, DownloadSimple, EnvelopeSimple, Exam, FileText, NotePencil, Warning } from "@phosphor-icons/react/dist/ssr";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card } from "@/components/ui";
+import { StaffAvatar } from "@/components/staff-avatar";
 import { WORK_KINDS, type WorkKind } from "@/lib/work";
 
 type Waiting = { key: string; href: string; title: string; detail: string; since: string; icon: React.ReactNode };
@@ -17,7 +18,7 @@ export async function DirectorInbox({ today }: { today: string }) {
   const { data: meId } = await sb.rpc("my_staff_id");
   const [{ data: work }, { data: books }, { data: tasks }, { data: reqs }, { data: supQueue }, { data: supMine }] = await Promise.all([
     sb.from("work_submissions")
-      .select("id, kind, title, submitted_at, staff:staff!work_submissions_staff_id_fkey(prefix, first_name, last_name)")
+      .select("id, kind, title, submitted_at, staff:staff!work_submissions_staff_id_fkey(id, prefix, first_name, last_name, photo_file_id)")
       .eq("status", "pending").order("submitted_at", { ascending: true }).limit(500),
     sb.rpc("saraban_list", { p_q: null, p_filter: "todo", p_offset: 0, p_year: null, p_month: null, p_category: null }),
     sb.from("task_assignees").select("status, tasks!inner(due_date, cancelled)").neq("status", "done").eq("tasks.cancelled", false),
@@ -29,7 +30,7 @@ export async function DirectorInbox({ today }: { today: string }) {
   const supQ = (supQueue ?? []) as { created_at: string }[];
   const supTodo = ((supMine ?? []) as { doc_status: string | null; obs_date: string }[]).filter((b) => b.doc_status === "pending" || b.obs_date <= today);
 
-  type W = { id: string; kind: WorkKind; title: string; submitted_at: string | null; staff: { prefix: string | null; first_name: string; last_name: string } | null };
+  type W = { id: string; kind: WorkKind; title: string; submitted_at: string | null; staff: { id: string; prefix: string | null; first_name: string; last_name: string; photo_file_id: string | null } | null };
   type B = { id: string; year: number; receive_no: number; subject: string; from_org: string; urgency: number; received_at: string; total: number };
   const pending = (work ?? []) as unknown as W[];
   const bookRows = (books ?? []) as unknown as B[];
@@ -69,7 +70,7 @@ export async function DirectorInbox({ today }: { today: string }) {
     ...pending.filter((w) => w.submitted_at).map((w) => ({
       key: `w${w.id}`, href: `/work/${w.id}`, urgent: false, since: w.submitted_at!,
       title: w.title, detail: `${WORK_KINDS[w.kind]?.label ?? "งาน"} · ${w.staff ? `${w.staff.prefix ?? ""}${w.staff.first_name} ${w.staff.last_name}` : ""}`,
-      icon: <FileText size={24} weight="duotone" className="shrink-0 text-blue-700" />,
+      icon: w.staff ? <StaffAvatar person={w.staff} size="sm" /> : <FileText size={24} weight="duotone" className="shrink-0 text-blue-700" />,
     })),
   ].sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.since.localeCompare(b.since)).slice(0, 5);
 

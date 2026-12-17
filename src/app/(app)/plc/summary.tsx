@@ -2,9 +2,10 @@ import { Card, SectionTitle, Stat } from "@/components/ui";
 import { THAI_MONTHS_SHORT } from "@/lib/thai-date";
 import { CYCLE_STEPS, TOPIC_TYPES } from "@/lib/plc";
 import { ExportButton } from "../work/export-button";
+import { StaffAvatar, type AvatarPerson } from "@/components/staff-avatar";
 
 export type SumRow = { act_date: string; topic_type: string; cycle_step: string | null; learning_area: string | null; hours: number | null; status: string; legacy_type: string | null };
-export type HourRow = { staff_id: string; name: string; area: string | null; sessions: number; hours: number };
+export type HourRow = { staff_id: string; name: string; person?: AvatarPerson; area: string | null; sessions: number; hours: number };
 
 /** สรุป PLC: สถิติ กราฟตามประเภท เดือน กลุ่มสาระ ขั้นวงจร และชั่วโมง PLC รายคน (ใช้ประกอบ วPA) */
 export function PlcSummary({ rows, hours, manager, label }: { rows: SumRow[]; hours: HourRow[]; manager: boolean; label: string }) {
@@ -55,7 +56,7 @@ export function PlcSummary({ rows, hours, manager, label }: { rows: SumRow[]; ho
             <tbody>
               {sorted.map((h, i) => (
                 <tr key={h.staff_id} className={`border-b border-line last:border-0 ${h.sessions === 0 ? "text-muted" : ""}`}>
-                  <td className="py-2 pr-2">{i + 1}</td><td className="py-2 pr-2 font-medium">{h.name}</td><td className="py-2 pr-2 text-sm">{h.area ?? "—"}</td>
+                  <td className="py-2 pr-2">{i + 1}</td><td className="py-2 pr-2 font-medium"><span className="flex items-center gap-2">{h.person && <StaffAvatar person={h.person} size="xs" />}{h.name}</span></td><td className="py-2 pr-2 text-sm">{h.area ?? "—"}</td>
                   <td className="py-2 pr-2 text-right">{h.sessions}</td><td className="py-2 text-right font-bold">{fmt(h.hours)}</td>
                 </tr>
               ))}

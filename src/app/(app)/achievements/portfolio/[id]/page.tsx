@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { PrintButton } from "@/components/export-button";
 import { Card, LinkButton, Stat } from "@/components/ui";
 import { fullName } from "@/lib/domain";
+import { StaffAvatar, type AvatarPerson } from "@/components/staff-avatar";
 import { formatThaiDate } from "@/lib/thai-date";
 import { CATEGORIES, LEVELS, PERSON_ROLES, STATUS, headline, weight } from "@/lib/achievements";
 import { canReview, peopleOf, type AchRow } from "../../data";
@@ -31,10 +32,12 @@ export default async function PortfolioPage({ params, searchParams }: { params: 
 
   let title = settings?.school_name ?? "โรงเรียน";
   let sub = "ผลงานของโรงเรียน (ยืนยันแล้ว)";
+  let person: AvatarPerson | null = null;
   if (!school) {
-    const { data: st } = await sb.from("staff").select("id, prefix, first_name, last_name, position, academic_rank").eq("id", id).maybeSingle();
+    const { data: st } = await sb.from("staff").select("id, prefix, first_name, last_name, position, academic_rank, photo_file_id").eq("id", id).maybeSingle();
     if (!st) notFound();
     title = fullName(st);
+    person = st;
     sub = [st.position, st.academic_rank].filter(Boolean).join(" · ") || "ครูและบุคลากร";
   }
   const self = !school && id === profile.id;
@@ -101,6 +104,12 @@ export default async function PortfolioPage({ params, searchParams }: { params: 
             {(self || school) && <LinkButton href={school ? "/achievements/new?cat=school_award" : "/achievements/new"} variant="secondary"><Plus size={20} weight="bold" /> บันทึกผลงาน</LinkButton>}
           </div>
         } />
+      {person && (
+        <div className="no-print flex items-center gap-3">
+          <StaffAvatar person={person} size="lg" ring />
+          <div><p className="text-lg font-semibold text-ink">{title}</p><p className="text-sm text-muted">{sub}</p></div>
+        </div>
+      )}
       <div className="print-only">
         <h1 className="text-center text-2xl font-bold">แฟ้มผลงาน{school ? "" : ` ${title}`}</h1>
         <p className="text-center">{school ? "" : `${sub} · `}{settings?.school_name}{year ? ` · ปีการศึกษา ${year}` : " · ทุกปีการศึกษา"}</p>

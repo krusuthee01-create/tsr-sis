@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaffAvatar } from "@/components/staff-avatar";
 import { Books, Exam, FileText, Plus, CaretRight, Tray, UploadSimple } from "@phosphor-icons/react/dist/ssr";
 import { getProfile, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
@@ -21,7 +22,7 @@ type Row = {
   grade_label: string | null; submitted_at: string | null; created_at: string; reviewed_at: string | null; staff_id: string;
   staff: (StaffName & { position: string | null; academic_rank: string | null }) | null;
 };
-const SELECT = "id, kind, status, title, subject_code, learning_area, grade_label, submitted_at, created_at, reviewed_at, staff_id, staff:staff!work_submissions_staff_id_fkey(prefix, first_name, last_name, position, academic_rank)";
+const SELECT = "id, kind, status, title, subject_code, learning_area, grade_label, submitted_at, created_at, reviewed_at, staff_id, staff:staff!work_submissions_staff_id_fkey(id, prefix, first_name, last_name, position, academic_rank, photo_file_id)";
 type SB = Awaited<ReturnType<typeof supabaseServer>>;
 
 /** วันที่ (ปี-เดือน) ตามเวลาประเทศไทย */
@@ -92,9 +93,11 @@ function WorkList({ rows, showOwner }: { rows: Row[]; showOwner?: boolean }) {
       {rows.map((r) => (
         <li key={r.id}>
           <Link href={`/work/${r.id}`} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_2px_12px_rgba(30,58,138,0.07)] hover:bg-sky-50">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: WORK_KINDS[r.kind].color }}>
-              <FileText size={22} weight="bold" />
-            </span>
+            {showOwner && r.staff ? <StaffAvatar person={r.staff} size="md" /> : (
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: WORK_KINDS[r.kind].color }}>
+                <FileText size={22} weight="bold" />
+              </span>
+            )}
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate font-semibold">{r.title}</span>
               <span className="truncate text-sm text-muted">
@@ -212,7 +215,7 @@ async function Archive({ sb, sp, terms, selected, reviewer }: { sb: SB; sp: SP; 
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="whitespace-nowrap">{fullName(r.staff)}</td>
+                  <td className="whitespace-nowrap"><span className="flex items-center gap-2"><StaffAvatar person={r.staff} size="xs" />{fullName(r.staff)}</span></td>
                   <td>{r.learning_area ?? "-"}</td>
                   <td className="whitespace-nowrap">{r.grade_label ?? "-"}</td>
                   <td><Link href={`/work/${r.id}`} className="font-semibold text-navy-700 hover:underline">{r.subject_code ? `${r.subject_code} ` : ""}{r.title}</Link></td>
@@ -233,7 +236,7 @@ type Teacher = StaffName & { id: string; position: string | null; academic_rank:
 async function Track({ sb, sp, terms, selected }: { sb: SB; sp: SP; terms: TermOpt[]; selected: TermOpt }) {
   const [{ data: subs }, { data: staff }] = await Promise.all([
     sb.from("work_submissions").select("staff_id, kind, submitted_at").eq("year", selected.year).neq("kind", "training").eq("term", selected.term).neq("status", "draft").limit(10000),
-    sb.from("staff").select("id, prefix, first_name, last_name, position, academic_rank, learning_area, saraban_role").eq("active", true).eq("approved", true),
+    sb.from("staff").select("id, prefix, first_name, last_name, position, academic_rank, learning_area, saraban_role, photo_file_id").eq("active", true).eq("approved", true),
   ]);
   const all = (subs ?? []) as { staff_id: string; kind: WorkKind; submitted_at: string | null }[];
   const months = [...new Set(all.map((s) => s.submitted_at && bkkMonth(s.submitted_at)).filter(Boolean) as string[])].sort();
@@ -292,7 +295,7 @@ async function Track({ sb, sp, terms, selected }: { sb: SB; sp: SP; terms: TermO
             {rows.map((r, i) => (
               <tr key={r.t.id}>
                 <td>{i + 1}</td>
-                <td className="whitespace-nowrap font-semibold">{fullName(r.t)}</td>
+                <td className="whitespace-nowrap font-semibold"><span className="flex items-center gap-2"><StaffAvatar person={r.t} size="sm" />{fullName(r.t)}</span></td>
                 <td>{[r.t.position, r.t.academic_rank].filter(Boolean).join(" ") || "-"}</td>
                 <td>{r.t.learning_area ?? "-"}</td>
                 <td className="text-right font-bold text-blue-800">{r.plans}</td>

@@ -65,12 +65,12 @@ export default async function PlcPage({ searchParams }: { searchParams: Promise<
   if (tab === "summary") {
     const [{ data: h }, { data: st }] = await Promise.all([
       sb.rpc("plc_hours", { p_year: year, p_term: term }),
-      manager ? sb.from("staff").select("id, prefix, first_name, last_name, learning_area").eq("active", true).eq("approved", true).order("first_name")
-        : sb.from("staff").select("id, prefix, first_name, last_name, learning_area").eq("id", profile?.id ?? ""),
+      manager ? sb.from("staff").select("id, prefix, first_name, last_name, learning_area, photo_file_id").eq("active", true).eq("approved", true).order("first_name")
+        : sb.from("staff").select("id, prefix, first_name, last_name, learning_area, photo_file_id").eq("id", profile?.id ?? ""),
     ]);
     const byId = new Map(((h ?? []) as { staff_id: string; sessions: number; hours: number }[]).map((x) => [x.staff_id, x]));
-    hours = ((st ?? []) as { id: string; prefix: string | null; first_name: string; last_name: string | null; learning_area: string | null }[])
-      .map((s) => ({ staff_id: s.id, name: fullName(s), area: s.learning_area, sessions: Number(byId.get(s.id)?.sessions ?? 0), hours: Number(byId.get(s.id)?.hours ?? 0) }));
+    hours = ((st ?? []) as { id: string; prefix: string | null; first_name: string; last_name: string | null; learning_area: string | null; photo_file_id: string | null }[])
+      .map((s) => ({ staff_id: s.id, name: fullName(s), person: { id: s.id, prefix: s.prefix, first_name: s.first_name, last_name: s.last_name, photo_file_id: s.photo_file_id }, area: s.learning_area, sessions: Number(byId.get(s.id)?.sessions ?? 0), hours: Number(byId.get(s.id)?.hours ?? 0) }));
   }
 
   return (

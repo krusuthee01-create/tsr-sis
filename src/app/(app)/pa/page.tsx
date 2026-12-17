@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaffAvatar } from "@/components/staff-avatar";
 import { CheckCircle, Circle, DownloadSimple, GearSix, ListChecks, Printer, SealCheck, Tray, UsersThree, XCircle } from "@phosphor-icons/react/dist/ssr";
 import { getProfile, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
@@ -220,6 +221,7 @@ function Evaluate({ year, assign, committees, people, subs, results, scores }: {
           return (
             <li key={`${a.staff_id}-${a.slot}`} className="flex flex-col gap-2 py-3">
               <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+                <StaffAvatar person={p} size="md" />
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="font-semibold">{fullName(p ?? null)}</p>
                   <p className="text-sm text-muted">{[p?.position, p?.academic_rank].filter(Boolean).join(" ") || "ครู"} · ท่านเป็น{SLOT_LABELS[a.slot]}</p>
@@ -310,6 +312,7 @@ function Overview({ year, members, people, subs, committees, scores, results, f,
           <ul className="divide-y divide-slate-100">
             {list.map((r) => (
               <li key={r.staff_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+                <StaffAvatar person={r.person} size="md" />
                 <div className="min-w-0 flex-1 basis-52">
                   <p className="font-semibold">{fullName(r.person ?? null)}</p>
                   <p className="text-xs text-muted">{[r.person?.position, r.person?.academic_rank].filter(Boolean).join(" ") || "-"}{r.evaluate ? "" : " · ประเมินโดยเขตพื้นที่"}</p>

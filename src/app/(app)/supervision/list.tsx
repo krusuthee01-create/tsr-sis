@@ -1,5 +1,6 @@
 // รายการนิเทศ (ใช้ได้ทั้ง server/client)
 import Link from "next/link";
+import { StaffAvatar } from "@/components/staff-avatar";
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 import { Badge } from "@/components/ui";
 import { formatThaiDate } from "@/lib/thai-date";
@@ -25,6 +26,7 @@ export function BookingList({ rows, today, role, showTeacher = true, showSupervi
                 <p className="text-xs font-semibold text-muted">{formatThaiDate(b.obs_date).replace(/ \d+$/, "")}</p>
                 <p className="text-sm font-bold">{b.period ? `คาบ ${b.period}` : hhmm(b.start_time)}</p>
               </div>
+              {showTeacher && b.teacher && <StaffAvatar person={b.teacher} size="md" />}
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">
                   {showTeacher ? fullName(b.teacher) : b.subject_label}

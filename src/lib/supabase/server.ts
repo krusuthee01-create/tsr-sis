@@ -46,6 +46,7 @@ export type Profile = {
   has_admin: boolean;
   saraban_role: SarabanRole;
   work_group: string | null;
+  photo_file_id?: string | null;
   homerooms: { classroom_id: number; grade: string; room: number; year: number; kind: "homeroom" | "assistant" }[];
 };
 

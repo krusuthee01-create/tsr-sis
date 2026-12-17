@@ -9,7 +9,7 @@ export const canViewAllSup = (p: Profile | null) => isCoordinator(p) || Boolean(
 export const BOOKING_SELECT =
   "id, year, term, staff_id, obs_date, period, start_time, end_time, classroom_id, room_label, subject_id, subject_label, learning_area, topic, status, supervisor_id, admin_note, " +
   "plan_work_id, video_url, doc_note, doc_status, doc_review_note, doc_reviewed_at, legacy_id, created_at, updated_at, " +
-  "teacher:staff!supervision_bookings_staff_id_fkey(prefix, first_name, last_name, learning_area), " +
+  "teacher:staff!supervision_bookings_staff_id_fkey(id, prefix, first_name, last_name, learning_area, photo_file_id), " +
   "supervisor:staff!supervision_bookings_supervisor_id_fkey(prefix, first_name, last_name), " +
   "evaluation:supervision_evaluations(status, percent, rating, acknowledged_at, legacy_format)";
 

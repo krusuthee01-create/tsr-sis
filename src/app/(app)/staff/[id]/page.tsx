@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can, getProfile, getSettings, supabaseServer } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
+import { StaffAvatar, type AvatarPerson } from "@/components/staff-avatar";
+import { EditableAvatar } from "@/components/staff-photo-editor";
 import { LinkButton, Badge, Card, SectionTitle } from "@/components/ui";
 import { classroomName, gradeSort, isKindergarten, ROLES } from "@/lib/domain";
 import { formatThaiDateTime } from "@/lib/thai-date";
@@ -48,6 +50,17 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ id
           <StaffForm canEdit={isAdmin} initial={{ ...(staff as StaffData), academic_rank: staff.academic_rank ?? "-", learning_area: staff.learning_area ?? "-" }} />
         </Card>
         <div className="flex flex-col gap-4">
+          <Card className="flex items-center gap-4">
+            {isAdmin || profile?.id === id
+              ? <EditableAvatar person={staff as AvatarPerson & { id: string }} size="xl" self={profile?.id === id} label={`เปลี่ยนรูปโปรไฟล์ของ ${name}`} />
+              : <StaffAvatar person={staff as AvatarPerson} size="xl" />}
+            <div className="min-w-0">
+              <p className="font-semibold">รูปโปรไฟล์</p>
+              <p className="text-sm text-muted">
+                {!(isAdmin || profile?.id === id) ? (staff.photo_file_id ? "" : "ยังไม่มีรูป") : staff.photo_file_id ? "แตะรูปเพื่อเปลี่ยนหรือลบ" : "ยังไม่มีรูป แตะเพื่อเพิ่มรูป"}{isAdmin && profile?.id !== id ? " · ผู้ดูแลเปลี่ยนแทนได้" : ""}
+              </p>
+            </div>
+          </Card>
           <Card>
             <SectionTitle>ห้องที่เป็นครูที่ปรึกษา (ปี {year})</SectionTitle>
             {(homerooms ?? []).length === 0 ? <p className="text-muted">-</p> : (
