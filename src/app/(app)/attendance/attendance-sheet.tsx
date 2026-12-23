@@ -240,7 +240,7 @@ export function AttendanceSheet({ options, initialClass, initialKind, initialDat
             })}
           </ul>
 
-          <div className="no-print fixed inset-x-0 bottom-16 z-20 border-t border-line bg-white/95 px-3 pb-3 pt-2 backdrop-blur lg:bottom-0 lg:left-auto lg:right-0 lg:w-[calc(100%-16rem)]">
+          <div className="no-print fixed inset-x-0 bottom-[var(--nav-h)] z-20 border-t border-line bg-white/95 px-3 pb-3 pt-2 backdrop-blur lg:bottom-0 lg:left-auto lg:right-0 lg:w-[calc(100%-16rem)]">
             <div className="mx-auto flex max-w-3xl flex-col gap-2">
               {justSaved === kind && (
                 <p role="status" className="flex items-center gap-2 rounded-xl bg-green-100 px-3 py-2 text-sm font-semibold text-green-900">

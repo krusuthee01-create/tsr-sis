@@ -133,7 +133,7 @@ export function SubjectSheet({ options, periods, today, editWindow, labels }: {
               );
             })}
           </ul>
-          <div className="no-print fixed inset-x-0 bottom-16 z-20 border-t border-line bg-white/95 px-3 pb-3 pt-2 backdrop-blur lg:bottom-0 lg:left-auto lg:w-[calc(100%-16rem)]">
+          <div className="no-print fixed inset-x-0 bottom-[var(--nav-h)] z-20 border-t border-line bg-white/95 px-3 pb-3 pt-2 backdrop-blur lg:bottom-0 lg:left-auto lg:w-[calc(100%-16rem)]">
             <div className="mx-auto max-w-3xl">
               <button type="button" onClick={save} disabled={saving || !!blocked || !students.length} className="min-h-[3.25rem] w-full rounded-xl bg-navy-700 text-base font-bold text-white disabled:bg-slate-300">
                 {saving ? "กำลังบันทึก…" : `บันทึก (${students.length} คน)`}

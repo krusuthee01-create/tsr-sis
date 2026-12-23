@@ -141,7 +141,7 @@ export function Pa2Form({ year, staffId, slot, initial, readOnly, canDelete, eva
         ))}
       </section>
 
-      <div className="sticky bottom-20 z-10 -mx-1 flex flex-col gap-2 rounded-2xl border-[1.5px] border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur sm:flex-row sm:items-center md:bottom-4">
+      <div className="sticky bottom-[calc(var(--nav-h)+1rem)] z-10 -mx-1 flex flex-col gap-2 rounded-2xl border-[1.5px] border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur sm:flex-row sm:items-center">
         <div className="min-w-0 sm:flex-1">
           <p className="truncate text-sm text-muted">{evaluator}</p>
           <p className="text-lg font-bold">

@@ -20,6 +20,7 @@ import { ROLES } from "@/lib/domain";
 import { withBase } from "@/lib/base-path";
 import { StaffAvatar } from "./staff-avatar";
 import { StaffPhotoEditor } from "./staff-photo-editor";
+import { useKeyboardFlag } from "./use-keyboard-flag";
 
 const ICONS: Record<NavItem["icon"], Icon> = {
   home: House, check: CheckSquare, subject: Chalkboard, students: Student, rooms: DoorOpen,
@@ -32,6 +33,7 @@ export function AppShell({ profile, schoolName, flags = [], children }: { profil
   const items = navFor(profile.roles, flags);
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  useKeyboardFlag();
 
   useEffect(() => {
     try {
@@ -88,7 +90,7 @@ export function AppShell({ profile, schoolName, flags = [], children }: { profil
       </div>
 
       {/* แถบเมนูล่าง: มือถือ และ iPad แนวตั้ง */}
-      <nav aria-label="เมนูหลัก" className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav aria-label="เมนูหลัก" className="bottom-nav no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] transition-transform duration-150 lg:hidden">
         {BOTTOM_NAV.map((href) => {
           const item = items.find((i) => i.href === href);
           if (!item) return null;

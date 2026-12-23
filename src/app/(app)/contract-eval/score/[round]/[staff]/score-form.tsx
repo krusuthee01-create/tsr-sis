@@ -97,7 +97,7 @@ export function ScoreForm({ roundId, staffId, form, self, selfSubmitted, files, 
           </ul>
         </Card>
       ) : (
-        <div className="sticky bottom-20 z-10 flex flex-col gap-2 rounded-2xl border-[1.5px] border-teal-200 bg-white/95 p-3 shadow-lg backdrop-blur md:bottom-4">
+        <div className="sticky bottom-[calc(var(--nav-h)+1rem)] z-10 flex flex-col gap-2 rounded-2xl border-[1.5px] border-teal-200 bg-white/95 p-3 shadow-lg backdrop-blur">
           <textarea aria-label="ความเห็นของกรรมการ" className="field-input min-h-16 w-full" maxLength={4000} disabled={!canEdit}
             placeholder="ความเห็น / ข้อเสนอแนะ (ไม่บังคับ)" value={comment} onChange={(e) => setComment(e.target.value)} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

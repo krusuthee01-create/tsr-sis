@@ -58,7 +58,7 @@ export function SdqForm({ studentId, term, informant, initial, cutoffs, backHref
         ))}
       </ol>
 
-      <div className="no-print fixed inset-x-0 bottom-16 z-20 border-t border-line bg-white/95 px-3 pb-3 pt-2 backdrop-blur lg:bottom-0 lg:left-auto lg:w-[calc(100%-16rem)]">
+      <div className="no-print fixed inset-x-0 bottom-[var(--nav-h)] z-20 border-t border-line bg-white/95 px-3 pb-3 pt-2 backdrop-blur lg:bottom-0 lg:left-auto lg:w-[calc(100%-16rem)]">
         <div className="mx-auto flex max-w-3xl flex-col gap-2">
           {score ? (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">

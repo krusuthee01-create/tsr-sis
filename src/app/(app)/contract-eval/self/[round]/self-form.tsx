@@ -163,7 +163,7 @@ export function SelfForm({ roundId, form, initial, status: statusProp, submitted
         </div>
       </Card>
 
-      <div className="sticky bottom-20 z-10 flex flex-col gap-2 rounded-2xl border-[1.5px] border-teal-200 bg-white/95 p-3 shadow-lg backdrop-blur md:bottom-4">
+      <div className="sticky bottom-[calc(var(--nav-h)+1rem)] z-10 flex flex-col gap-2 rounded-2xl border-[1.5px] border-teal-200 bg-white/95 p-3 shadow-lg backdrop-blur">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="text-sm">คะแนนประเมินตนเอง: <b className="font-display text-xl">{total === null ? "–" : total.toFixed(2)}</b> / 100{total !== null && <> · <b>{levelOf(total)}</b></>}</span>
           {missing > 0 && <span className="text-sm text-amber-800">ยังไม่ได้เลือกระดับ {missing} ข้อ</span>}

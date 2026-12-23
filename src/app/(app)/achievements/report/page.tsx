@@ -46,7 +46,8 @@ export default async function AchievementReport({ searchParams }: { searchParams
         </header>
 
         <h2 className="mb-1 font-bold">1. สรุปจำนวนผลงานตามระดับ</h2>
-        <table className="mb-4 w-full border-collapse text-[13px]">
+        <div className="table-wrap mb-4 print:overflow-visible">
+        <table className="w-full border-collapse text-[13px]">
           <thead><tr><th className={cell}>กลุ่ม</th>{levelKeys.map((k) => <th key={k} className={cell}>{LEVELS[k]?.label ?? "ไม่ระบุ"}</th>)}<th className={cell}>รวม</th></tr></thead>
           <tbody>
             {(Object.keys(OWNER_GROUPS) as OwnerGroup[]).map((g) => (
@@ -54,12 +55,14 @@ export default async function AchievementReport({ searchParams }: { searchParams
             ))}
           </tbody>
         </table>
+        </div>
         <p className="mb-4 text-[12px]">หมายเหตุ ผลงานหนึ่งรายการนับได้หลายกลุ่ม เช่น นักเรียนได้รับรางวัลในนามโรงเรียน นับทั้งกลุ่มนักเรียนและโรงเรียน</p>
 
         {groups.map((x, gi) => (
           <section key={x.g} className="mb-4">
             <h2 className="mb-1 font-bold">{gi + 2}. ผลงาน{OWNER_GROUPS[x.g]} ({x.rows.length} รายการ)</h2>
             {x.rows.length ? (
+              <div className="table-wrap print:overflow-visible">
               <table className="w-full border-collapse text-[13px]">
                 <thead>
                   <tr>
@@ -85,6 +88,7 @@ export default async function AchievementReport({ searchParams }: { searchParams
                   })}
                 </tbody>
               </table>
+              </div>
             ) : <p>- ไม่มี -</p>}
           </section>
         ))}

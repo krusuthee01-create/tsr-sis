@@ -126,7 +126,7 @@ export function ScreeningSheet({ classroomId, room, rows, canEdit }: { classroom
       </ul>
       <p className="px-1 text-xs text-muted">• = ระดับที่ระบบเสนอ</p>
       {canEdit && (
-        <div className="no-print fixed inset-x-0 bottom-16 z-20 border-t border-line bg-white/95 px-3 pb-3 pt-2 backdrop-blur lg:bottom-0 lg:left-auto lg:w-[calc(100%-16rem)]">
+        <div className="no-print fixed inset-x-0 bottom-[var(--nav-h)] z-20 border-t border-line bg-white/95 px-3 pb-3 pt-2 backdrop-blur lg:bottom-0 lg:left-auto lg:w-[calc(100%-16rem)]">
           <div className="mx-auto max-w-6xl">
             <button type="button" onClick={save} disabled={busy} className="min-h-[3.25rem] w-full rounded-xl bg-navy-700 text-base font-bold text-white disabled:bg-slate-300">
               {busy ? "กำลังบันทึก…" : `ยืนยันผลคัดกรองทั้งห้อง (${rows.length} คน)`}

@@ -86,7 +86,7 @@ export function EvaluateForm({ id, formName, questions, thresholds, initial, can
       </Card>
 
       {/* แถบสรุปคะแนนติดขอบล่าง (เหนือแถบเมนูมือถือ) */}
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur lg:bottom-3">
+      <div className="sticky bottom-[calc(var(--nav-h)+0.75rem)] z-20 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
         <div className="flex flex-wrap items-center gap-3">
           <div className="mr-auto text-sm">
             <span className="font-bold">{sum.raw}/{sum.max}</span> คะแนน · ตอบ {sum.answered}/{sum.total} ข้อ

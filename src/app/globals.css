@@ -71,8 +71,19 @@ input::-webkit-date-and-time-value { text-align: left; }
 /* กล่องโต้ตอบไม่กว้างเกินจอ และไม่เลื่อนแนวนอน */
 dialog { max-width: calc(100vw - 1rem); overflow-x: hidden; }
 dialog * { min-width: 0; }
+/* ความสูงแถบเมนูล่าง (มือถือ/iPad แนวตั้ง) รวมขอบล่างของ iPhone — แถบปุ่มบันทึกที่ลอยอยู่ใช้ค่านี้วางตัวเหนือเมนู
+   ขณะพิมพ์ (แป้นพิมพ์บนจอเปิด) ซ่อนเฉพาะเมนูล่าง ไม่ให้ลอยขึ้นมาบังช่องที่กำลังกรอก
+   แถบปุ่มบันทึกไม่ขยับตาม: ถ้าขยับ ตอนแตะ "บันทึก" ช่องจะหลุดโฟกัสแล้วแถบกระโดดหนีนิ้ว ทำให้แตะพลาด */
+:root { --nav-h: calc(4rem + 1px + env(safe-area-inset-bottom)); } /* 1px = เส้นขอบบนของเมนู */
+@media (min-width: 1024px) { :root { --nav-h: 0px; } }
+html[data-kbd] .bottom-nav { visibility: hidden; transform: translateY(100%); }
+
 /* ตาข่ายนิรภัย: หน้าทั้งหน้าไม่เลื่อนแนวนอน (ตารางกว้างยังเลื่อนได้ใน .table-wrap) */
 html, body { overflow-x: clip; }
+/* iOS ต่ำกว่า 16 ไม่รู้จัก clip: ใช้ hidden ที่ body (ส่งต่อไปที่หน้าจอ ไม่สร้างกล่องเลื่อนใหม่ แถบหัวที่ติดด้านบนยังทำงาน) */
+@supports not (overflow-x: clip) {
+  body { overflow-x: hidden; }
+}
 
 /* ชิ้นส่วนมาตรฐาน — อยู่ใน layer components เพื่อให้คลาส utility (เช่น w-24) กำหนดทับได้ */
 @layer components {

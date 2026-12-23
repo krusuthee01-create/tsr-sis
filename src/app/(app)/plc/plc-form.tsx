@@ -292,7 +292,7 @@ export function PlcForm({ init, staff, supervisions, prev, recent, fileUrls, can
       {check && !comp.missing.length && !comp.short.length && <p className="flex items-center gap-2 font-semibold text-emerald-700"><CheckCircle size={22} /> กรอกครบทุกข้อแล้ว</p>}
 
       {err && <p role="alert" className="font-medium text-red-700">{err}</p>}
-      <div className="sticky bottom-2 z-10 flex flex-wrap gap-2 rounded-2xl border border-line bg-white/95 p-3 shadow-lg backdrop-blur">
+      <div className="sticky bottom-[calc(var(--nav-h)+0.5rem)] z-10 flex flex-wrap gap-2 rounded-2xl border border-line bg-white/95 p-3 shadow-lg backdrop-blur">
         <Button onClick={() => save(false)} disabled={pending}>{pending ? "กำลังบันทึก…" : certified ? "บันทึกการแก้ไข" : "ส่งบันทึก"}</Button>
         {!certified && <Button variant="secondary" onClick={() => save(true)} disabled={pending}>บันทึกร่าง</Button>}
         <Button variant="ghost" onClick={() => router.back()} disabled={pending}>ยกเลิก</Button>

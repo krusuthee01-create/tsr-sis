@@ -78,7 +78,9 @@ const TITLE = "การแข่งขันคัดลายมือ (สม
   await ad.getByText("ส่งคืนแล้ว: ยังไม่ได้แนบเกียรติบัตร").waitFor();
   ok(sql(`select status from achievements where id='${id}'`) === "rejected", "สถานะส่งคืน");
   await t1.goto(BASE + "/achievements?t=mine"); await settle(t1);
-  ok(await t1.getByText(/ถูกส่งคืนให้แก้ไข 1 รายการ/).count() === 1, "ครูเห็นแจ้งผลงานถูกส่งคืน");
+  // นับจากฐานข้อมูลจริง: ข้อมูลทดสอบอื่นอาจมีผลงานส่งคืนของครูคนเดียวกันค้างอยู่
+  const back = sql(`select count(*) from achievements where status='rejected' and created_by=(select created_by from achievements where id='${id}')`);
+  ok(await t1.getByText(new RegExp(`ถูกส่งคืนให้แก้ไข ${back} รายการ`)).count() === 1, `ครูเห็นแจ้งผลงานถูกส่งคืน (${back} รายการ)`);
   await t1.goto(BASE + `/achievements/${id}/edit`); await settle(t1);
   await t1.fill("#a-desc", "แนบเกียรติบัตรภายหลัง");
   await t1.getByRole("button", { name: "บันทึกการแก้ไข" }).click();

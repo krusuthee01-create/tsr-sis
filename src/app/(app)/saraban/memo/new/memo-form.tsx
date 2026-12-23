@@ -115,7 +115,7 @@ export function MemoForm({ staffId, signerName, school, defaultPosition }: { sta
         <p className="text-sm text-muted">
           ลงชื่อ: {signerName}{signature ? " (พร้อมลายเซ็น)" : <> — ยังไม่มีลายเซ็น <Link href="/saraban/settings" className="underline">ตั้งค่าลายเซ็น</Link></>}
         </p>
-        <div className="sticky bottom-20 z-10 md:bottom-4">
+        <div className="sticky bottom-[calc(var(--nav-h)+1rem)] z-10">
           <Button type="submit" size="lg" className="w-full shadow-lg" disabled={!!step || !f.subject.trim()}>
             {step ?? <><PaperPlaneRight size={22} weight="bold" /> ส่งถึงธุรการ</>}
           </Button>

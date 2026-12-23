@@ -395,7 +395,7 @@ function BookList({ initial, query, offset, isOffice }: { initial: InboxRow[]; q
 
       {selectable && selected.size > 0 && (
         // แถบคำสั่งของรายการที่เลือก: ลอยเหนือแถบเมนูล่าง
-        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mt-3 flex flex-col gap-2 rounded-[var(--radius-card)] border-[1.5px] border-navy-700 bg-white p-3 shadow-lg md:bottom-4 sm:flex-row sm:flex-wrap sm:items-center"
+        <div className="sticky bottom-[calc(var(--nav-h)+1.5rem)] z-20 mt-3 flex flex-col gap-2 rounded-[var(--radius-card)] border-[1.5px] border-navy-700 bg-white p-3 shadow-lg sm:flex-row sm:flex-wrap sm:items-center"
           role="region" aria-label="คำสั่งสำหรับหนังสือที่เลือก">
           <span className="flex items-center gap-2 text-sm font-bold">
             เลือก {selected.size} เรื่อง

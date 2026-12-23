@@ -4,8 +4,8 @@ const { chromium, devices } = require("playwright");
 const fs = require("fs");
 const B = "http://localhost:3000/sis";
 const SHOT = process.env.SHOT_DIR;
-const STATIC = ["/", "/attendance", "/attendance/subject", "/audit", "/calendar", "/care", "/classrooms", "/grades", "/grades/import", "/library", "/manual", "/nutrition", "/reports", "/research", "/sar", "/saraban", "/saraban?f=todo", "/saraban/memo/new", "/saraban/new", "/saraban/out", "/saraban/register", "/saraban/settings", "/saraban/stats", "/settings", "/staff", "/students", "/students/import", "/students/numbers", "/students/promote", "/tasks", "/tasks/new", "/work", "/work/import", "/work/new", "/work/new?kind=teaching_media", "/work/new?kind=research", "/work/requests", "/worklog", "/work?t=track", "/work?t=stats", "/work?t=queue", "/work?t=library", "/privacy", "/training", "/training?t=queue", "/training?t=people", "/training?t=mine", "/training/new", "/training/import", "/supervision", "/supervision?t=overview", "/supervision?t=mine", "/supervision?t=assigned", "/supervision?t=manage&s=all", "/supervision/new", "/supervision/settings", "/supervision/report", "/supervision/report?p=2569", "/supervision/import"];
-const DYN = [/\/students\/[0-9a-f-]{8,}$/, /\/staff\/[0-9a-f-]{8,}$/, /\/saraban\/book\/[0-9a-f-]+$/, /\/tasks\/[0-9a-f-]+$/, /\/work\/[0-9a-f-]{8,}$/, /\/care\/eq\/[0-9a-f-]+/, /\/care\/sdq\/[0-9a-f-]+/, /\/care\/visit\/[0-9a-f-]+/, /\/research\/[0-9a-f-]{8,}$/, /\/tasks\/[0-9a-f-]+\/edit$/, /\/work\/[0-9a-f-]{8,}\/edit$/, /\/grades\/[^/]+$/, /\/attendance\/[^/]+$/, /\/training\/person\/[0-9a-f-]{8,}/, /\/training\/[0-9a-f-]{8,}\/edit$/, /\/supervision\/[0-9a-f-]{8,}$/, /\/supervision\/[0-9a-f-]{8,}\/evaluate$/, /\/supervision\/[0-9a-f-]{8,}\/print$/];
+const STATIC = ["/", "/attendance", "/attendance/subject", "/audit", "/calendar", "/care", "/classrooms", "/grades", "/grades/import", "/library", "/manual", "/nutrition", "/reports", "/research", "/sar", "/saraban", "/saraban?f=todo", "/saraban/memo/new", "/saraban/new", "/saraban/out", "/saraban/register", "/saraban/settings", "/saraban/stats", "/settings", "/staff", "/students", "/students/import", "/students/numbers", "/students/promote", "/tasks", "/tasks/new", "/work", "/work/import", "/work/new", "/work/new?kind=teaching_media", "/work/new?kind=research", "/work/requests", "/worklog", "/work?t=track", "/work?t=stats", "/work?t=queue", "/work?t=library", "/privacy", "/training", "/training?t=queue", "/training?t=people", "/training?t=mine", "/training/new", "/training/import", "/supervision", "/supervision?t=overview", "/supervision?t=mine", "/supervision?t=assigned", "/supervision?t=manage&s=all", "/supervision/new", "/supervision/settings", "/supervision/report", "/supervision/report?p=2569", "/supervision/import", "/achievements", "/achievements/new", "/achievements/report", "/achievements/summary", "/calendar/checkin", "/calendar/report", "/contract-eval", "/contract-eval/settings", "/pa", "/pa?t=evaluate", "/pa?t=manage", "/pa/import", "/pa/settings", "/plc", "/plc/new", "/plc/import", "/report-cards", "/report-cards/import", "/salary", "/salary/manage", "/salary/manage/bases", "/salary/manage/import"];
+const DYN = [/\/students\/[0-9a-f-]{8,}$/, /\/staff\/[0-9a-f-]{8,}$/, /\/saraban\/book\/[0-9a-f-]+$/, /\/tasks\/[0-9a-f-]+$/, /\/work\/[0-9a-f-]{8,}$/, /\/care\/eq\/[0-9a-f-]+/, /\/care\/sdq\/[0-9a-f-]+/, /\/care\/visit\/[0-9a-f-]+/, /\/research\/[0-9a-f-]{8,}$/, /\/tasks\/[0-9a-f-]+\/edit$/, /\/work\/[0-9a-f-]{8,}\/edit$/, /\/grades\/[^/]+$/, /\/attendance\/[^/]+$/, /\/training\/person\/[0-9a-f-]{8,}/, /\/training\/[0-9a-f-]{8,}\/edit$/, /\/supervision\/[0-9a-f-]{8,}$/, /\/supervision\/[0-9a-f-]{8,}\/evaluate$/, /\/supervision\/[0-9a-f-]{8,}\/print$/, /\/supervision\/[0-9a-f-]{8,}\/edit$/, /\/achievements\/[0-9a-f-]{8,}$/, /\/achievements\/portfolio\/[0-9a-f-]{8,}$/, /\/calendar\/[0-9a-f-]{8,}$/, /\/plc\/[0-9a-f-]{8,}$/, /\/report-cards\/[^/]+$/, /\/report-cards\/[^/]+\/[0-9a-f-]{8,}$/, /\/salary\/manage\/[0-9a-f-]{8,}$/, /\/pa\/evaluate\/\d+\/[0-9a-f-]{8,}$/, /\/pa\/result\/\d+\/[0-9a-f-]{8,}$/, /\/contract-eval\/(self|result|score)\/[^?]+$/];
 const OPEN = /เพิ่ม|^\+|แก้ไข|QR|ตั้งค่า|ย้าย|เปลี่ยน|กำหนด|เกษียน|มอบหมาย|ขอเลข|ตัวกรอง|กรอง|รายละเอียด|เลือก/;
 const SKIP = /ลบ|ยืนยัน|อนุมัติ|ส่งคืน|ออกจาก|ยกเลิก|^ส่ง|บันทึก$|ลงนาม|เสร็จ|ปิดงาน|นำเข้า/;
 
@@ -44,6 +44,13 @@ function covered() {
   for (const e of els) {
     const r = e.getBoundingClientRect();
     const x = Math.min(window.innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(window.innerHeight - 1, r.top + r.height / 2);
+    // อยู่นอกกรอบของกล่องเลื่อนภายใน (เช่นรายชื่อที่เลื่อนในกล่อง) = ถูกกล่องนั้นซ่อน ไม่ใช่ถูกแถบเมนูบัง
+    let hidden = false;
+    for (let q = e.parentElement; q && q !== document.body; q = q.parentElement) {
+      if (!["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(q).overflowY)) continue;
+      const qr = q.getBoundingClientRect(); if (y < qr.top || y > qr.bottom) { hidden = true; break; }
+    }
+    if (hidden) continue;
     const hit = document.elementFromPoint(x, y);
     if (hit && !e.contains(hit) && !hit.contains(e)) {
       let f = hit; while (f && f !== document.body && getComputedStyle(f).position !== "fixed") f = f.parentElement;
@@ -57,10 +64,11 @@ function covered() {
 (async () => {
   const b = await chromium.launch();
   const report = [];
-  const DEV = [["SE", devices["iPhone SE"]], ["land", devices["iPhone 13 landscape"]], ["iPad", devices["iPad Mini"]]];
+  const DEV = [["SE", devices["iPhone SE"]], ["390", devices["iPhone 13"]], ["land", devices["iPhone 13 landscape"]], ["iPad", devices["iPad Mini"]]];
   const USERS = ["admin.test", "director.test", "teacher.test", "krusomjai", "head.test"];
   for (const [dn, dev] of DEV) for (const user of USERS) {
     if (dn !== "SE" && !["admin.test", "teacher.test"].includes(user)) continue;
+    if (process.env.ONLY_DEV && dn !== process.env.ONLY_DEV) continue;
     const ctx = await b.newContext({ ...dev, serviceWorkers: "block" });
     const p = await ctx.newPage();
     p.on("dialog", (d) => d.dismiss());

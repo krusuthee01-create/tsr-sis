@@ -393,7 +393,7 @@ export function RegisterForm({ schoolName }: { schoolName: string }) {
         </fieldset>
       </Card>
 
-      <div className="sticky bottom-20 z-10 md:bottom-4">
+      <div className="sticky bottom-[calc(var(--nav-h)+1rem)] z-10">
         <Button type="submit" size="lg" className="w-full shadow-lg" disabled={busy || reading}>
           {busy ? <><span className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden /> {step}</> : "ลงรับ"}
         </Button>

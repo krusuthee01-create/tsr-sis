@@ -361,7 +361,7 @@ function DirectorPanel({ detail, me, staff, presets }: { detail: BookDetail; me:
       )}
       <SignatureHint signature={signer.signature} />
       {/* ปุ่มลงนามลอยเหนือแถบเมนูล่างบนมือถือ: แตะได้โดยไม่ต้องเลื่อนจอ */}
-      <div className="sticky bottom-20 z-10 flex flex-col gap-1 md:bottom-4">
+      <div className="sticky bottom-[calc(var(--nav-h)+1rem)] z-10 flex flex-col gap-1">
         <Button size="lg" className="w-full shadow-lg" disabled={!ready} onClick={openConfirm}>
           {isReturn ? <><ArrowUUpLeft size={22} weight="bold" /> ส่งคืน</> : <><PenNib size={22} weight="bold" /> ลงนาม</>}
         </Button>
