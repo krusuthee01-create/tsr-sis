@@ -54,6 +54,8 @@ alter table public.staff_contacts disable trigger staff_contacts_audit;
 insert into public.staff_contacts (id, phone)
 select id, btrim(phone) from public.staff where phone is not null and btrim(phone) <> ''
 on conflict (id) do nothing;
+-- FK เป็นแบบ deferred: ตรวจทันทีเพื่อไม่ให้มีงานค้างก่อน alter table (migration รันใน transaction เดียว)
+set constraints staff_contacts_id_fkey immediate;
 alter table public.staff_contacts enable trigger staff_contacts_audit;
 alter table public.staff disable trigger user;
 update public.staff set phone = null where phone is not null;
