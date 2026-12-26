@@ -23,7 +23,8 @@ export type StaffData = {
 const EMPTY: StaffData = { prefix: "นาง", first_name: "", last_name: "", position: "ครู", academic_rank: "-", learning_area: "-", phone: "", email: "", roles: [] };
 
 /** ฟอร์มข้อมูลครู ใช้ทั้งเพิ่มใหม่และแก้ไข */
-export function StaffForm({ initial = EMPTY, onSaved, canEdit = true }: { initial?: StaffData; onSaved?: (id: string) => void; canEdit?: boolean }) {
+/** showPhone: เบอร์โทรเห็นเฉพาะเจ้าตัวและผู้ดูแลระบบ (ตาราง staff_contacts) — คนอื่นไม่แสดงช่องนี้เลย */
+export function StaffForm({ initial = EMPTY, onSaved, canEdit = true, showPhone = true }: { initial?: StaffData; onSaved?: (id: string) => void; canEdit?: boolean; showPhone?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [d, setD] = useState<StaffData>(initial);
@@ -43,14 +44,23 @@ export function StaffForm({ initial = EMPTY, onSaved, canEdit = true }: { initia
     const row = {
       prefix: d.prefix || null, first_name: d.first_name.trim(), last_name: d.last_name.trim(), position: d.position || null,
       academic_rank: d.academic_rank === "-" ? null : d.academic_rank, learning_area: d.learning_area === "-" ? null : d.learning_area,
-      phone: d.phone?.trim() || null, email: d.email?.trim().toLowerCase() || null,
+      email: d.email?.trim().toLowerCase() || null,
     };
     const sb = supabaseBrowser();
     const res = d.id
       ? await sb.from("staff").update(row).eq("id", d.id).select("id").single()
       : await sb.from("staff").insert({ ...row, approved: true }).select("id").single();
+    if (res.error) {
+      setBusy(false);
+      return toast(res.error.code === "23505" ? "อีเมลนี้มีในทะเบียนครูแล้ว" : res.error.message, "error");
+    }
+    // เบอร์โทรเก็บแยก (เห็นเฉพาะเจ้าตัวและผู้ดูแลระบบ) · ช่องว่าง = ลบเบอร์
+    const phone = d.phone?.trim() || null;
+    const ph = phone
+      ? await sb.from("staff_contacts").upsert({ id: res.data.id, phone })
+      : await sb.from("staff_contacts").delete().eq("id", res.data.id);
     setBusy(false);
-    if (res.error) return toast(res.error.code === "23505" ? "อีเมลนี้มีในทะเบียนครูแล้ว" : res.error.message, "error");
+    if (ph.error) return toast("บันทึกข้อมูลแล้ว แต่บันทึกเบอร์โทรไม่สำเร็จ: " + ph.error.message, "error");
     toast(d.id ? "บันทึกข้อมูลครูแล้ว" : "เพิ่มครูแล้ว");
     onSaved?.(res.data.id);
     router.refresh();
@@ -79,7 +89,7 @@ export function StaffForm({ initial = EMPTY, onSaved, canEdit = true }: { initia
       {select("position", "ตำแหน่ง", POSITIONS)}
       {select("academic_rank", "วิทยฐานะ", RANKS)}
       {select("learning_area", "กลุ่มสาระ", AREAS)}
-      {input("phone", "โทรศัพท์", "เช่น 081-234-5678", "tel")}
+      {showPhone && input("phone", "โทรศัพท์", canEdit ? "เช่น 081-234-5678 · เห็นเฉพาะเจ้าตัวและผู้ดูแลระบบ" : "เห็นเฉพาะคุณและผู้ดูแลระบบ", "tel")}
       <div className="sm:col-span-2">{input("email", "อีเมล Google สำหรับเข้าระบบ", "ครูกดเข้าสู่ระบบด้วย Google ด้วยอีเมลนี้ได้ทันที ไม่ต้องรออนุมัติ", "email")}</div>
       {canEdit && <div className="sm:col-span-2"><Button type="submit" disabled={busy}>{busy ? "กำลังบันทึก…" : d.id ? "บันทึกข้อมูล" : "เพิ่มครู"}</Button></div>}
     </form>

@@ -55,10 +55,16 @@ export function StaffImport() {
         toast("ไม่พบคอลัมน์ \"ชื่อ\" ในไฟล์ กรุณาใช้แม่แบบของระบบ", "error");
         return;
       }
-      const { data, error } = await supabaseBrowser().from("staff").select("id, prefix, first_name, last_name, position, academic_rank, learning_area, phone, email");
+      const sb = supabaseBrowser();
+      const { data, error } = await sb.from("staff").select("id, prefix, first_name, last_name, position, academic_rank, learning_area, email");
       if (error) throw error;
+      // เบอร์โทรอยู่ตาราง staff_contacts (ผู้ดูแลระบบเห็นทุกคน) ใช้เทียบว่าเบอร์เปลี่ยนหรือไม่
+      const { data: contacts, error: cErr } = await sb.from("staff_contacts").select("id, phone");
+      if (cErr) throw cErr;
+      const phones = new Map(((contacts ?? []) as { id: string; phone: string | null }[]).map((c) => [c.id, c.phone]));
+      const existing = ((data ?? []) as Omit<ExistingStaff, "phone">[]).map((s) => ({ ...s, phone: phones.get(s.id) ?? null })) as ExistingStaff[];
       setIssues(parsed.issues);
-      setChanges(diffStaff(parsed.rows, (data ?? []) as ExistingStaff[]));
+      setChanges(diffStaff(parsed.rows, existing));
     } catch (e) {
       toast("อ่านไฟล์ไม่ได้: " + (e instanceof Error ? e.message : String(e)), "error");
     } finally {

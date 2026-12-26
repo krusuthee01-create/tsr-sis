@@ -23,6 +23,9 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ id
 
   const { data: staff } = await sb.from("staff").select("*").eq("id", id).maybeSingle();
   if (!staff) notFound();
+  // เบอร์โทรเห็นเฉพาะเจ้าตัวและผู้ดูแลระบบ: ตาราง staff_contacts คืนแถวให้เฉพาะสองกลุ่มนี้
+  const showPhone = isAdmin || profile?.id === id;
+  const { data: contact } = showPhone ? await sb.from("staff_contacts").select("phone").eq("id", id).maybeSingle() : { data: null };
 
   const [{ data: homerooms }, { data: teaching }, { data: terms }, { data: subjects }, { data: classrooms }, { data: groupRows }] = await Promise.all([
     sb.from("homeroom_assignments").select("kind, classrooms!inner(id, grade, room, year)").eq("staff_id", id).eq("classrooms.year", year),
@@ -47,7 +50,7 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ id
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
         <Card>
           <SectionTitle>ข้อมูลทั่วไป</SectionTitle>
-          <StaffForm canEdit={isAdmin} initial={{ ...(staff as StaffData), academic_rank: staff.academic_rank ?? "-", learning_area: staff.learning_area ?? "-" }} />
+          <StaffForm canEdit={isAdmin} showPhone={showPhone} initial={{ ...(staff as StaffData), phone: contact?.phone ?? "", academic_rank: staff.academic_rank ?? "-", learning_area: staff.learning_area ?? "-" }} />
         </Card>
         <div className="flex flex-col gap-4">
           <Card className="flex items-center gap-4">

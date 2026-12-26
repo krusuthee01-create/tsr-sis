@@ -17,8 +17,14 @@ export default async function StaffPage() {
   const sb = await supabaseServer();
   const profile = await getProfile();
   const isAdmin = can(profile, "admin");
-  const { data } = await sb.from("staff").select("id, prefix, first_name, last_name, position, academic_rank, learning_area, phone, email, username, roles, approved, active, user_id, photo_file_id").order("first_name");
-  const all = (data ?? []) as Staff[];
+  const { data } = await sb.from("staff").select("id, prefix, first_name, last_name, position, academic_rank, learning_area, email, username, roles, approved, active, user_id, photo_file_id").order("first_name");
+  // เบอร์โทรเห็นเฉพาะผู้ดูแลระบบ (และเจ้าตัว) — แยกตาราง staff_contacts
+  const phones = new Map<string, string>();
+  if (isAdmin) {
+    const { data: contacts } = await sb.from("staff_contacts").select("id, phone");
+    for (const c of (contacts ?? []) as { id: string; phone: string | null }[]) if (c.phone) phones.set(c.id, c.phone);
+  }
+  const all = ((data ?? []) as Omit<Staff, "phone">[]).map((s) => ({ ...s, phone: phones.get(s.id) ?? null })) as Staff[];
   const pending = all.filter((s) => !s.approved && s.active);
   const active = all.filter((s) => s.approved && s.active);
   const inactive = all.filter((s) => !s.active);
@@ -46,8 +52,10 @@ export default async function StaffPage() {
       <Card className="p-0 md:p-0">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <p className="font-semibold">ครูและบุคลากร</p>
-          <ExportButton filename="ทะเบียนครู" sheets={[{ name: "ทะเบียนครู", widths: [28, 16, 16, 18, 14, 28],
-            rows: [["ชื่อ-สกุล", "ตำแหน่ง", "วิทยฐานะ", "กลุ่มสาระ", "โทรศัพท์", "อีเมล"], ...active.map((s) => [name(s), s.position ?? "", s.academic_rank ?? "", s.learning_area ?? "", s.phone ?? "", s.email ?? ""])] }]} />
+          <ExportButton filename="ทะเบียนครู" sheets={[{ name: "ทะเบียนครู", widths: isAdmin ? [28, 16, 16, 18, 14, 28] : [28, 16, 16, 18, 28],
+            rows: isAdmin
+              ? [["ชื่อ-สกุล", "ตำแหน่ง", "วิทยฐานะ", "กลุ่มสาระ", "โทรศัพท์", "อีเมล"], ...active.map((s) => [name(s), s.position ?? "", s.academic_rank ?? "", s.learning_area ?? "", s.phone ?? "", s.email ?? ""])]
+              : [["ชื่อ-สกุล", "ตำแหน่ง", "วิทยฐานะ", "กลุ่มสาระ", "อีเมล"], ...active.map((s) => [name(s), s.position ?? "", s.academic_rank ?? "", s.learning_area ?? "", s.email ?? ""])] }]} />
         </div>
         <ul className="divide-y divide-slate-100">
           {active.map((s) => (
