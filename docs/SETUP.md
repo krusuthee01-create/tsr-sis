@@ -1,6 +1,9 @@
 # คู่มือติดตั้งระบบ TSR-SIS (สำหรับผู้ดูแลระบบ)
 
-ใช้เวลาประมาณ 1 ชั่วโมง ทุกบริการใช้แพ็กเกจฟรี ทำตามลำดับจากบนลงล่าง
+ใช้เวลาประมาณ 1 ชั่วโมง ทำตามลำดับจากบนลงล่าง
+
+ระบบรันบน**เซิร์ฟเวอร์ของโรงเรียน** (Hostatom VPS `14.207.141.79` เครื่องเดียวกับระบบลงเวลา gotime) ตั้งแต่ 28–30 พ.ย. 2569
+ฐานข้อมูลยังอยู่ Supabase (Singapore) · โปรเจกต์ Vercel เดิมลบแล้วเมื่อ 16 ธ.ค. 2569 — ไม่ใช้ Vercel อีก
 
 ## 1. สร้างฐานข้อมูล Supabase
 
@@ -29,18 +32,26 @@
 
 ### 2.2 ตั้งค่าอื่นใน Supabase › Authentication
 - **URL Configuration**
-  - Site URL: ที่อยู่เว็บจริง เช่น `https://tsr-sis.vercel.app/sis`
-  - Redirect URLs: เพิ่ม `https://tsr-sis.vercel.app/sis/auth/callback` (ทุกหน้าอยู่ใต้ `/sis` — ดูหัวข้อ "ที่อยู่ /sis" ด้านล่าง)
-    ถ้าเปิดผ่านระบบลงเวลาด้วย เพิ่ม `https://gotime.anubantep.ac.th/sis/**` และโดเมนโรงเรียน `https://sis.anubantep.ac.th/sis/**`
+  - Site URL: `https://sis.anubantep.ac.th`
+  - Redirect URLs (ทุกหน้าอยู่ใต้ `/sis` — ดูหัวข้อ "ที่อยู่ /sis" ด้านล่าง):
+    `https://gotime.anubantep.ac.th/sis/**`, `https://sis.anubantep.ac.th/sis/**` และ `https://sis.anubantep.ac.th/**`
 - **Sign In / Providers › Email**: เปิดไว้ (ใช้กับบัญชีชื่อผู้ใช้/รหัสผ่านที่ผู้ดูแลระบบสร้างให้)
   และ **ปิด "Confirm email"**
 - ผู้ที่เข้าระบบด้วย Google ครั้งแรกจะอยู่ในสถานะ "รออนุมัติ" และไม่เห็นข้อมูลใดจนกว่าผู้ดูแลระบบจะอนุมัติ
 
-## 3. นำเว็บขึ้น Vercel
+## 3. นำเว็บขึ้นเซิร์ฟเวอร์ของโรงเรียน
 
-1. สมัคร https://vercel.com ด้วยบัญชี GitHub ที่เป็นเจ้าของ repository `tsr-sis`
-2. **Add New › Project** › เลือก repository `tsr-sis` › Framework: Next.js (ระบบเลือกให้)
-3. **Environment Variables** ใส่ 3 ค่า (ดูตัวอย่างใน `.env.example`)
+TSR-SIS เป็นบริการ `sis` ใน docker compose ของระบบลงเวลา (repo `school-platform` › `infra/docker-compose.yml`)
+Caddy ของระบบลงเวลาส่ง `gotime.anubantep.ac.th/sis/*` และ `sis.anubantep.ac.th` มาที่บริการนี้ (เมื่อ `.env` ตั้ง `SIS_UPSTREAM=local`)
+ขั้นตอนติดตั้งครั้งแรกแบบละเอียด (deploy key, เปิด `COMPOSE_PROFILES=sis`, DNS) อยู่ใน `school-platform` › `docs/go-live/sis-selfhost-deploy.md`
+ทุกคำสั่งรันบนเซิร์ฟเวอร์ในฐานะ root
+
+1. โค้ดอยู่ที่ `/opt/tsr-sis` (clone ด้วย deploy key แบบอ่านอย่างเดียว ชื่อ host `github-sis`)
+2. **ค่าตั้งอยู่ในไฟล์ `/opt/tsr-sis/.env.production`** (สิทธิ์ 600 · ไม่อยู่ใน git) สร้างด้วยสคริปต์ที่ถามทีละค่า ค่าลับไม่แสดงบนจอ:
+   ```bash
+   bash /opt/tsr-sis/scripts/server-env.sh
+   ```
+   ค่าหลัก (ดูตัวอย่างใน `.env.example`):
    | ชื่อ | ค่า |
    |---|---|
    | `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
@@ -49,24 +60,36 @@
 
    ไม่บังคับ (เมนู "สลับระบบ" / "ลงเวลา / การลา" — ค่าเริ่มต้นชี้ระบบลงเวลาของโรงเรียนอยู่แล้วใน `src/lib/portal-links.ts`):
    `NEXT_PUBLIC_PORTAL_URL` (ค่าเริ่มต้น `https://gotime.anubantep.ac.th/start?choose=1`) และ
-   `NEXT_PUBLIC_ATTENDANCE_URL` (ค่าเริ่มต้น `https://gotime.anubantep.ac.th`) — แก้แล้วต้อง deploy ใหม่
-   ไม่บังคับ: `SIS_PROXY_ORIGINS` = host ของระบบที่ส่งต่อ `/sis` มาที่นี่ คั่นด้วยจุลภาค (ค่าเริ่มต้น `gotime.anubantep.ac.th`)
-   ใช้ตรวจ Origin ของ Server Actions (เช่น เปลี่ยนเป็นบัญชี Google ในหน้าทะเบียนครู) — ใช้ตอน build
-4. กด **Deploy** ระบบใช้ภูมิภาค Singapore (`sin1`) ตามไฟล์ `vercel.json` ให้อัตโนมัติ
-5. ถ้าต้องการชื่อเว็บของโรงเรียนเอง (ประมาณ 500 บาท/ปี) เพิ่มได้ที่ Settings › Domains
-   แล้วอย่าลืมแก้ Site URL และ Redirect URLs ในข้อ 2.2 ให้ตรงกัน
+   `NEXT_PUBLIC_ATTENDANCE_URL` (ค่าเริ่มต้น `https://gotime.anubantep.ac.th`)
+   `SIS_PROXY_ORIGINS` ตั้งไว้ใน docker compose แล้ว (`gotime.anubantep.ac.th,sis.anubantep.ac.th`) ใช้ตรวจ Origin ของ Server Actions
+3. **แก้ค่าเดียว** (เช่น เปลี่ยน secret) โดยไม่แสดงค่าบนจอ — เปลี่ยน `K=` เป็นชื่อค่าที่ต้องการ:
+   ```bash
+   cd /opt/tsr-sis && K=GOOGLE_OAUTH_CLIENT_SECRET; read -rsp "วางค่า $K แล้วกด Enter: " V; echo; cp -p .env.production .env.production.bak && (grep -v "^$K=" .env.production.bak; printf "%s='%s'\n" "$K" "$V") > .env.production && chmod 600 .env.production; unset V; grep -c "^$K=" .env.production
+   ```
+   ต้องได้ `1` · ตรวจว่าใช้ค่าไหนอยู่โดยดูแค่ 4 ตัวท้าย: `sed -n "s/^$K=//p" .env.production | tr -d "'" | tail -c 5`
+4. **build และเริ่มใหม่** ทุกครั้งที่แก้ค่าตั้งหรือมีโค้ดใหม่ (ค่า `NEXT_PUBLIC_*` ฝังตอน build · ระหว่าง build ระบบเดิมยังใช้งานได้):
+   ```bash
+   bash /opt/tsr-sis/scripts/update-server.sh --only sis
+   ```
+   แก้แค่ค่าตั้งโดยไม่มีโค้ดใหม่ ให้เพิ่ม `--force` · สคริปต์บอกไฟล์ migration ใหม่ที่ต้องรันใน Supabase ด้วย
+   ทำนอกเวลาเช้า 07:00–08:30 (ครูลงเวลา) · build ทีละแอปเสมอ (RAM 4 GB)
+5. ตรวจ: `https://sis.anubantep.ac.th/sis/login` และ `https://gotime.anubantep.ac.th/sis/login` ต้องเปิดได้
+   ```bash
+   cd /opt/school-platform && docker compose -f infra/docker-compose.yml --env-file .env ps sis
+   ```
+   ต้องขึ้น `healthy`
 
 ## ที่อยู่ /sis (เปิดใต้ที่อยู่เดียวกับระบบลงเวลา)
 
 ทุกหน้าของ TSR-SIS อยู่ใต้ `/sis` (`basePath` ใน `next.config.ts`) build เดียวใช้ได้ทุกที่อยู่:
-- `https://gotime.anubantep.ac.th/sis/...` — Caddy ของระบบลงเวลาส่งต่อมา Vercel (`Host: tsr-sis.vercel.app`)
+- `https://gotime.anubantep.ac.th/sis/...` — Caddy ของระบบลงเวลาส่งต่อมาบริการ `sis` บนเครื่องเดียวกัน
   ทำให้ iPhone เปิด TSR-SIS ในแอปบนหน้าจอโฮมของระบบลงเวลาได้เลย ไม่เด้งหน้าต่างเบราว์เซอร์ซ้อน
-- `https://sis.anubantep.ac.th/sis/...` และ `https://tsr-sis.vercel.app/sis/...` — ที่อยู่เดิมยังใช้ได้
+- `https://sis.anubantep.ac.th/sis/...` — ชื่อเว็บของ TSR-SIS (DNS A → `14.207.141.79`) ก็มาที่บริการเดียวกัน
 - ที่อยู่เดิมที่ไม่มี `/sis` (บุ๊กมาร์ก ไอคอนบนหน้าจอโฮมเดิม) พาไป `/sis/...` อัตโนมัติ (redirect 307)
 
 ข้อควรรู้:
-- redirect ทุกตัวของระบบเป็นแบบ relative (`Location: /sis/...`) เบราว์เซอร์จึงอยู่ที่ที่อยู่เดิมเสมอ ไม่หลุดไป `tsr-sis.vercel.app`
-  ห้ามใช้ `request.nextUrl.origin` สร้างลิงก์ (หลัง proxy คือ host ของ Vercel) — ใช้ `src/lib/relative-redirect.ts`
+- redirect ทุกตัวของระบบเป็นแบบ relative (`Location: /sis/...`) เบราว์เซอร์จึงอยู่ที่ที่อยู่เดิมเสมอ ไม่หลุดไปชื่อภายใน (`sis:3000`)
+  ห้ามใช้ `request.nextUrl.origin` สร้างลิงก์ (หลัง proxy คือ host ภายในของ container) — ใช้ `src/lib/relative-redirect.ts`
 - คุกกี้เข้าสู่ระบบอยู่ที่ path `/sis` ไม่ปนกับระบบลงเวลา · คุกกี้รุ่นเก่า (path `/`) ย้ายให้อัตโนมัติครั้งแรกที่เปิด ไม่ต้องเข้าสู่ระบบใหม่
 - service worker อยู่ที่ `/sis/sw.js` scope `/sis` · แคชชื่อ `tsr-*` เท่านั้น · ตัวเก่า (scope `/`) ถูกถอนเมื่อเปิดหน้าใหม่
 - รายการเช็กชื่อที่ยังไม่ส่ง (IndexedDB) และแคชแยกตามที่อยู่เว็บ: ของ `sis.anubantep.ac.th` อยู่ที่นั่น ไม่ย้ายไป `gotime...`
@@ -116,7 +139,7 @@ pg_restore --clean --if-exists --no-owner -d "<SUPABASE_DB_URL>" backup.dump
 
 ลงรับหนังสือ PDF › เสนอ ผอ. › เกษียนบนมือถือ › มอบหมายต่อ › ครูอ่าน (รายละเอียดการออกแบบ: `docs/superpowers/specs/2026-11-21-esaraban-design.md`)
 ไฟล์ PDF เก็บใน **Shared Drive ของโรงเรียน** (Google Workspace for Education ฟรี) ไม่ใช้พื้นที่ Supabase
-ทุกค่าด้านล่างใส่ที่ Vercel › Settings › Environment Variables แล้ว **Redeploy** (ค่า `NEXT_PUBLIC_*` ฝังตอน build ต้อง deploy ใหม่ทุกครั้งที่แก้)
+ทุกค่าด้านล่างใส่ใน `/opt/tsr-sis/.env.production` (หัวข้อ 3 ข้อ 2–3) แล้ว **build ใหม่** (หัวข้อ 3 ข้อ 4 — ค่า `NEXT_PUBLIC_*` ฝังตอน build)
 ห้ามนำค่าลับลง git, LINE, อีเมล หรือเอกสารนี้ — เก็บในตัวจัดการรหัสผ่านของผู้ดูแลระบบ
 
 ### 6.1 ฐานข้อมูล
@@ -142,7 +165,7 @@ pg_restore --clean --if-exists --no-owner -d "<SUPABASE_DB_URL>" backup.dump
    **Authorized redirect URIs** ใส่ (ตรงกับ `NEXT_PUBLIC_SITE_URL` ทุกตัวอักษร):
    `https://gotime.anubantep.ac.th/sis/saraban/api/drive/callback`
    › Create ได้ **Client ID** → `GOOGLE_OAUTH_CLIENT_ID` และ **Client secret** → `GOOGLE_OAUTH_CLIENT_SECRET` (ความลับ)
-5. ใส่สองค่านี้และ `NEXT_PUBLIC_SITE_URL` (ข้อ 6.4) ใน Vercel แล้ว **Redeploy**
+5. ใส่สองค่านี้และ `NEXT_PUBLIC_SITE_URL` (ข้อ 6.4) ใน `.env.production` แล้ว **build ใหม่**
 6. เข้าระบบด้วยบัญชีผู้ดูแลระบบหรือผู้อำนวยการ › **สารบรรณ › ตั้งค่า › เชื่อมต่อ Google Drive**
    › เลือกบัญชีของโรงเรียนที่จะเป็นเจ้าของเอกสาร (แนะนำบัญชีกลางของงานธุรการ ไม่ใช่บัญชีส่วนตัวของครู) › อนุญาต
    ระบบสร้างโฟลเดอร์ `eSaraban - หนังสือรับ (ห้ามลบ)` ในไดรฟ์ของบัญชีนั้นเอง
@@ -157,7 +180,7 @@ service account ไม่มีพื้นที่ Drive ของตัวเ
 2. **APIs & Services › Library** › ค้นหา **Google Drive API** › **Enable**
 3. **IAM & Admin › Service Accounts › Create service account** ชื่อ `saraban` (ไม่ต้องให้ role ใด ๆ) › Done
    จดอีเมลที่ได้ เช่น `saraban@tsr-sis-saraban.iam.gserviceaccount.com` → `GOOGLE_SA_EMAIL`
-4. คลิก service account › แท็บ **Keys › Add key › Create new key › JSON** ได้ไฟล์ .json (ความลับ เก็บให้ดี ลบจากเครื่องเมื่อใส่ Vercel แล้ว)
+4. คลิก service account › แท็บ **Keys › Add key › Create new key › JSON** ได้ไฟล์ .json (ความลับ เก็บให้ดี ลบจากเครื่องเมื่อใส่ `.env.production` แล้ว — บนเซิร์ฟเวอร์ใช้ `shred -u`)
    เปิดไฟล์ คัดลอกค่า `private_key` ทั้งก้อน (ขึ้นต้น `-----BEGIN PRIVATE KEY-----\n...`) → `GOOGLE_SA_PRIVATE_KEY`
    ใส่แบบบรรทัดเดียวที่มี `\n` ตามในไฟล์ได้เลย ระบบแปลง `\n` เป็นขึ้นบรรทัดใหม่ให้เอง
 5. https://drive.google.com ด้วยบัญชี Workspace ของหน่วยงาน › **ไดรฟ์ที่แชร์ › ใหม่** ตั้งชื่อ `eSaraban`
@@ -188,32 +211,36 @@ service account ไม่มีพื้นที่ Drive ของตัวเ
    3. ในแอป LINE: เพิ่มบัญชี OA เป็นเพื่อน (ค้นด้วย ID `@...` ในหน้าแรกของ OA Manager) › เปิดกลุ่ม LINE ครู › **เชิญ** › เลือกบัญชี OA
    4. หน้า webhook.site จะมีรายการ `"type": "join"` ดู `"source": {"type": "group", "groupId": "C..."}` คัดลอกค่าขึ้นต้นด้วย `C` → `LINE_GROUP_ID` (ความลับ)
    5. กลับไป**ลบ Webhook URL และปิด Use webhook** และปิด Webhook ในการตั้งค่าการตอบกลับ (ระบบส่งอย่างเดียว ไม่รับ webhook)
-7. ใส่สองค่าใน Vercel (แบบ Secret, Production) แล้ว Redeploy
+7. ใส่สองค่าใน `.env.production` แล้ว build ใหม่
 8. ทดสอบ: ลงรับหนังสือทดสอบ ชั้นความเร็ว **ด่วนที่สุด** › เสนอ › ผอ. สั่งการ (มอบหัวหน้าหรือครู) › ต้องมีข้อความเข้ากลุ่ม
 
 ### 6.4 แจ้งเตือนบนมือถือ (Web Push) และงานตั้งเวลา
 1. สร้างกุญแจ: เปิด https://shell.cloud.google.com (Google Cloud Shell มี Node.js อยู่แล้ว ไม่ต้องติดตั้งในเครื่อง)
    แล้วรัน `npx --yes web-push generate-vapid-keys` ได้ Public Key (ยาว ~87 ตัว) และ Private Key (~43 ตัว)
-   ใส่ใน Vercel › Settings › Environment Variables (Production):
-   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` = Public Key — Type **Config** (ค่านี้ถูกฝังในหน้าเว็บอยู่แล้ว Vercel จะเตือนถ้าเลือก Secret)
-   - `VAPID_PRIVATE_KEY` = Private Key — Type **Secret** (ห้ามส่งในแชต/อีเมล)
-   - `VAPID_SUBJECT` = `mailto:<อีเมลผู้ดูแลระบบ>` — Type Config (ไม่ตั้ง = `mailto:admin@anubantep.ac.th`)
+   (หรือให้ `scripts/server-env.sh` สร้างให้) ใส่ใน `.env.production`:
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` = Public Key (ไม่ลับ — ถูกฝังในหน้าเว็บอยู่แล้ว)
+   - `VAPID_PRIVATE_KEY` = Private Key (ความลับ ห้ามส่งในแชต/อีเมล)
+   - `VAPID_SUBJECT` = `mailto:<อีเมลผู้ดูแลระบบ>` (ไม่ตั้ง = `mailto:admin@anubantep.ac.th`)
    - ระวังช่องว่าง/ขึ้นบรรทัดใหม่ติดมาตอนวาง และอย่าสลับ Public/Private
    - สร้างครั้งเดียว ถ้าเปลี่ยนคีย์ ทุกคนต้องกด "เปิดการแจ้งเตือน" ใหม่
-   - **ต้อง deploy ใหม่หลังใส่ค่า** (`NEXT_PUBLIC_...` ถูกฝังตอน build): Deployments › ⋯ › Redeploy (เอาเครื่องหมาย "Use existing Build Cache" ออก)
-     หรือ merge การแก้ไขใดๆ เข้า `main` — Vercel deploy ให้อัตโนมัติ (ใช้ได้แม้เข้าหน้า Vercel ไม่ได้)
+   - **ต้อง build ใหม่หลังใส่ค่า** (`NEXT_PUBLIC_...` ถูกฝังตอน build): `bash /opt/tsr-sis/scripts/update-server.sh --only sis --force`
    - ตรวจว่าใช้ได้: สารบรรณ › ตั้งค่า › "การแจ้งเตือนบนอุปกรณ์นี้" กดเปิดได้และขึ้น "เปิดการแจ้งเตือนแล้ว"
 2. `CRON_SECRET` = ข้อความสุ่มยาว ๆ เช่นผลของ `openssl rand -hex 32`
-   Vercel Cron (ตั้งไว้ใน `vercel.json`: วันจันทร์–ศุกร์ 07:00 น. เวลาไทย) ส่งค่านี้ให้ `/sis/saraban/api/cron/reminders` เองอัตโนมัติเมื่อตั้งเป็น Environment Variable
-   ไม่ตั้ง = งานเตือนหนังสือใกล้ครบกำหนดตอบ 401 ไม่ทำงาน
-   ค่าเดียวกันใช้กับ `/sis/saraban/api/cron/archive` (งานกลางคืน 00:30 น. จาก supercronic บนเซิร์ฟเวอร์โรงเรียน):
+   งานตั้งเวลาทั้งหมดรันจาก container `cron` (supercronic) ของระบบลงเวลา (`school-platform` › `infra/crontab`)
+   ซึ่งส่งค่านี้ไปในชื่อ `SIS_CRON_SECRET` ของ `/opt/school-platform/.env` — **สองไฟล์ต้องเป็นค่าเดียวกัน** (ไม่ตรง/ไม่ตั้ง = งานตั้งเวลาตอบ 401 ไม่ทำงาน)
+   เปลี่ยนค่า: แก้ใน `.env.production` (หัวข้อ 3 ข้อ 3) แล้ว `cd /opt/school-platform && bash infra/set-env-secret.sh SIS_CRON_SECRET` ด้วยค่าเดียวกัน แล้ว build sis ใหม่ และ `docker compose -f infra/docker-compose.yml --env-file .env up -d cron`
+   | เวลา | งาน |
+   |---|---|
+   | 07:00 จ.–ศ. | `/sis/saraban/api/cron/reminders` เตือนหนังสือใกล้ครบกำหนด |
+   | 06:45 จ.–ศ. | `/sis/calendar/api/cron/digest` สรุปตารางงานวันนี้ |
+   | ทุก 5 นาที 06:00–20:55 | `/sis/calendar/api/cron/reminders` เตือนนัดหมายล่วงหน้า |
+   | 00:30 ทุกวัน | `/sis/saraban/api/cron/archive` แฟ้มจัดเก็บ (ด้านล่าง) |
+
+   งาน archive:
    จัดเก็บหนังสือที่ผู้รับอ่านครบ 7 วัน/เลยกำหนดเข้าแฟ้มอัตโนมัติ และย้ายไฟล์บน Google Drive เข้าโฟลเดอร์
    "แฟ้มจัดเก็บ (เอกสารที่ดำเนินการแล้ว)/ปี/กลุ่มงาน" คืนละไม่เกิน 50 เรื่อง (หนังสือเก่าที่ปิดเรื่องแล้วทยอยย้ายจนครบ)
 3. `NEXT_PUBLIC_SITE_URL` = ที่อยู่หลักที่ครูเปิด เช่น `https://gotime.anubantep.ac.th` (ไม่ต้องใส่ `/sis`) ใช้สร้างลิงก์ในข้อความ LINE
 4. iPhone: ครูต้อง "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอนก่อน จึงจะเปิดการแจ้งเตือนได้ (ข้อจำกัดของ iOS)
-
-> **บัญชี Vercel:** ถ้าเปิดยืนยัน 2 ขั้น (2FA) ให้เก็บรหัสกู้คืน (recovery codes) ไว้ในที่ปลอดภัย และเพิ่มผู้ดูแลอีกอย่างน้อย 1 คนในทีม Vercel
-> ถ้าเสียทั้งแอปยืนยันตัวตนและรหัสกู้คืน ติดต่อ https://vercel.com/help แจ้ง "lost access to 2FA" — ระหว่างนั้นระบบยังทำงานได้ และยัง deploy ผ่านการ merge เข้า `main` ได้
 
 ### 6.5 สรุปค่าที่ต้องตั้ง
 | ชื่อ | ค่า | ความลับ |
@@ -232,7 +259,7 @@ service account ไม่มีพื้นที่ Drive ของตัวเ
 | `CRON_SECRET` | ข้อความสุ่ม | ✔ |
 | `NEXT_PUBLIC_SITE_URL` | เช่น `https://gotime.anubantep.ac.th` | |
 
-ค่าลับทุกตัวอ่านเฉพาะฝั่งเซิร์ฟเวอร์ ไม่ถูกส่งไปเบราว์เซอร์ · `SARABAN_DRIVE_FAKE_DIR` ใช้เฉพาะทดสอบในเครื่อง **ห้ามตั้งบน Vercel**
+ค่าลับทุกตัวอ่านเฉพาะฝั่งเซิร์ฟเวอร์ ไม่ถูกส่งไปเบราว์เซอร์ · `SARABAN_DRIVE_FAKE_DIR` ใช้เฉพาะทดสอบในเครื่อง **ห้ามตั้งบนเซิร์ฟเวอร์** (image ตั้ง `DEPLOY_ENV=production` กันไว้อีกชั้น)
 
 ### 6.6 กำหนดบทบาทและเริ่มใช้งาน
 1. หน้า **ทะเบียนครู** › ชื่อครู › หัวข้อ "ระบบสารบรรณ" เลือกบทบาทแล้วกดบันทึก (ทำได้โดยผู้ดูแลระบบหรือผู้อำนวยการ):
@@ -243,14 +270,14 @@ service account ไม่มีพื้นที่ Drive ของตัวเ
 4. **ทดลองใช้ 2 สัปดาห์** กับธุรการ + ผอ. (ลงรับ เกษียน มอบหมาย) โดย**ใช้ระบบเดิมควบคู่** เมื่อไม่พบปัญหาจึงเปิดให้ครูทุกคนเปิดการแจ้งเตือนและใช้งาน
 
 ### 6.7 (ไม่บังคับ) ที่อยู่สั้น `/saraban`
-ถ้าต้องการให้ `https://gotime.anubantep.ac.th/saraban` เปิดหน้าสารบรรณ ให้เพิ่มใน Caddyfile ของระบบลงเวลา (นอก repo นี้) ภายในบล็อกของ `gotime.anubantep.ac.th`:
+ถ้าต้องการให้ `https://gotime.anubantep.ac.th/saraban` เปิดหน้าสารบรรณ ให้เพิ่มใน `infra/Caddyfile` ของ repo `school-platform` (นอก repo นี้) ภายในบล็อกของ `gotime.anubantep.ac.th`:
 ```
 redir /saraban /sis/saraban 302
 redir /saraban/* /sis{uri} 302
 ```
-แก้แล้ว `caddy reload` (`{uri}` มี `/saraban/...` อยู่แล้ว ปลายทางจึงเป็น `/sis/saraban/...`)
+แก้แล้ว merge, `git pull` บนเซิร์ฟเวอร์ และ `docker compose -f infra/docker-compose.yml --env-file .env up -d caddy` (`{uri}` มี `/saraban/...` อยู่แล้ว ปลายทางจึงเป็น `/sis/saraban/...`)
 
-## 7. ข้อจำกัดของแพ็กเกจฟรีที่ควรรู้
+## 7. ข้อจำกัดของแพ็กเกจที่ควรรู้
 
 | รายการ | แพ็กเกจฟรี | การใช้งานของโรงเรียน (ประมาณ) |
 |---|---|---|
@@ -258,6 +285,6 @@ redir /saraban/* /sis{uri} 302
 | พื้นที่ไฟล์ Supabase | 1 GB | รูปเยี่ยมบ้าน + ลายเซ็นสารบรรณ (ไฟล์ละไม่เกิน 200 KB) |
 | Shared Drive (Google Workspace for Education) | ตามพื้นที่รวมของโรงเรียน | PDF สารบรรณ ประมาณ 1–3 GB ต่อปี |
 | LINE OA | ดูในแพ็กเกจ (นับตามจำนวนผู้รับ) | เฉพาะเล่มด่วนที่สุด × จำนวนสมาชิกกลุ่ม (เล่มอื่นใช้ Web Push ฟรี) |
-| Vercel | ใช้ส่วนตัว/ไม่แสวงกำไร | เว็บนี้ใช้ทรัพยากรน้อยมาก |
+| เซิร์ฟเวอร์ Hostatom (เสียค่าบริการ ใช้ร่วมกับระบบลงเวลา) | RAM 4 GB | build ทีละแอป · ตรวจทรัพยากรด้วย `docker stats --no-stream` |
 
 ถ้าเกินในอนาคต อัปเกรดเป็น Supabase Pro ได้โดยไม่ต้องย้ายข้อมูล
