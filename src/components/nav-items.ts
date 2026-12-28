@@ -35,6 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/tasks", label: "ติดตามงาน", icon: "tasks", color: "#5EEAD4" },
   { href: "/calendar", label: "ปฏิทิน / ตารางงาน", icon: "calendar", color: "#67E8F9" },
   { href: "/work", label: "ส่งแผน / บันทึก / สื่อ / วิจัย", icon: "work", color: "#93C5FD" },
+  { href: "/work/library", label: "คลังแผนและบันทึกหลังสอน", icon: "work", color: "#BFDBFE" },
   { href: "/library", label: "คลังสื่อการเรียนรู้", icon: "library", color: "#FDBA74" },
   { href: "/research", label: "คลังวิจัยในชั้นเรียน", icon: "research", color: "#5EEAD4" },
   { href: "/training", label: "พัฒนาตนเอง / อบรม", icon: "training", color: "#67E8F9" },
@@ -61,5 +62,6 @@ export function isActive(pathname: string, href: string): boolean {
   if (!href.startsWith("/")) return false; // ลิงก์ไปอีกระบบ ไม่เป็นเมนูที่เลือกอยู่
   if (href === "/") return pathname === "/";
   if (href === "/attendance") return pathname === "/attendance";
+  if (href === "/work" && isActive(pathname, "/work/library")) return false; // คลังแผนเป็นเมนูของตัวเอง
   return pathname === href || pathname.startsWith(href + "/");
 }

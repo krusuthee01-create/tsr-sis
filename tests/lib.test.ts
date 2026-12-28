@@ -507,3 +507,11 @@ test("ปพ.5 ส่วนเพิ่ม: คะแนนรายหน่ว
   assert.deepEqual(f.measures.map((m) => [m.number, m.date, m.weight, m.height]), [[1, "2026-05-16", 18, 116]]);
   assert.ok(f.warnings.some((x) => x.includes("ค่าไม่สมเหตุสมผล")));
 });
+
+test("เมนูคลังแผน: เปิด /work/library แล้วเมนูส่งงานไม่ถูกเลือกซ้ำ", async () => {
+  const { isActive } = await import("../src/components/nav-items.ts");
+  assert.equal(isActive("/work/library", "/work/library"), true);
+  assert.equal(isActive("/work/library", "/work"), false);
+  assert.equal(isActive("/work/new", "/work"), true);
+  assert.equal(isActive("/work", "/work"), true);
+});

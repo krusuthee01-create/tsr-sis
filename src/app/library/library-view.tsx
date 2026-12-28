@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
@@ -103,6 +104,7 @@ export function LibraryView({ items, signedIn, failed }: { items: MediaItem[]; s
             <Num label="ยอดเปิดชมรวม" value={totalViews} />
             <Num label="ครูผู้จัดทำ" value={new Set(items.map((m) => m.creator)).size} />
           </dl>
+          <Link href="/lesson-stats" className="mt-4 inline-flex min-h-11 items-center font-semibold text-white underline underline-offset-4 hover:text-navy-100">ดูสารสนเทศแผนการจัดการเรียนรู้และบันทึกหลังสอน</Link>
         </section>
 
         {missing && <p role="status" className="rounded-xl bg-amber-50 p-3 font-medium text-amber-900">ไม่พบสื่อที่ต้องการ (อาจถูกนำออกจากคลังแล้ว) เลือกสื่ออื่นจากรายการด้านล่างได้</p>}
