@@ -1,6 +1,7 @@
 // ชิ้นส่วนหน้าจอที่ใช้ซ้ำทั้งระบบ
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { LinkPending } from "./link-pending";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost" | "success";
 
@@ -151,9 +152,9 @@ export function LinkTabs({ tabs, current, variant = "tabs", label }: {
       <nav className="no-print flex max-w-full overflow-x-auto" aria-label={label ?? "ตัวกรอง"}>
         <div className="flex shrink-0 gap-1 rounded-xl bg-slate-200/70 p-1">
           {tabs.map((t) => (
-            <Link key={t.id} href={t.href} aria-current={t.id === current ? "true" : undefined}
-              className={`flex min-h-10 shrink-0 items-center rounded-lg px-3.5 text-sm font-semibold ${t.id === current ? "bg-white text-navy-800 shadow-sm" : "text-slate-600 hover:bg-white/60 hover:text-slate-900"}`}>
-              {t.label}
+            <Link key={t.id} href={t.href} prefetch={false} aria-current={t.id === current ? "true" : undefined}
+              className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold ${t.id === current ? "bg-white text-navy-800 shadow-sm" : "text-slate-600 hover:bg-white/60 hover:text-slate-900"}`}>
+              {t.label}<LinkPending />
             </Link>
           ))}
         </div>
@@ -163,9 +164,9 @@ export function LinkTabs({ tabs, current, variant = "tabs", label }: {
   return (
     <nav className="no-print -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label={label ?? "หมวด"}>
       {tabs.map((t) => (
-        <Link key={t.id} href={t.href} aria-current={t.id === current ? "page" : undefined}
-          className={`flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold ${t.id === current ? "bg-navy-700 text-white" : "border-[1.5px] border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
-          {t.label}
+        <Link key={t.id} href={t.href} prefetch={false} aria-current={t.id === current ? "page" : undefined}
+          className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold ${t.id === current ? "bg-navy-700 text-white" : "border-[1.5px] border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
+          {t.label}<LinkPending />
         </Link>
       ))}
     </nav>

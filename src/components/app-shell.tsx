@@ -21,6 +21,7 @@ import { withBase } from "@/lib/base-path";
 import { StaffAvatar } from "./staff-avatar";
 import { StaffPhotoEditor } from "./staff-photo-editor";
 import { useKeyboardFlag } from "./use-keyboard-flag";
+import { LinkPending } from "./link-pending";
 
 const ICONS: Record<NavItem["icon"], Icon> = {
   home: House, check: CheckSquare, subject: Chalkboard, students: Student, rooms: DoorOpen,
@@ -97,10 +98,11 @@ export function AppShell({ profile, schoolName, flags = [], children }: { profil
           const Ico = ICONS[item.icon];
           const active = isActive(pathname, href);
           return (
-            <Link key={href} href={href} aria-current={active ? "page" : undefined}
-              className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs ${active ? "font-bold text-navy-700" : "text-muted"}`}>
+            <Link key={href} href={href} prefetch={false} aria-current={active ? "page" : undefined}
+              className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs ${active ? "font-bold text-navy-700" : "text-muted"}`}>
               <Ico size={26} weight={active ? "duotone" : "regular"} />
               {item.label.split(" /")[0]}
+              <LinkPending className="absolute right-3 top-2 size-3.5 text-navy-700" />
             </Link>
           );
         })}
@@ -130,7 +132,7 @@ export function AppShell({ profile, schoolName, flags = [], children }: { profil
               return item.external
                 ? <a key={item.href} href={item.href} className={cls}>{body}</a>
                 // ปิดเมนูทันทีที่แตะ: ถ้าแตะหน้าที่เปิดอยู่แล้ว (เช่น หน้าแรก) path ไม่เปลี่ยน เมนูจะไม่ปิดเอง
-                : <Link key={item.href} href={item.href} className={cls} onClick={() => setMenuOpen(false)}>{body}</Link>;
+                : <Link key={item.href} href={item.href} prefetch={false} className={cls} onClick={() => setMenuOpen(false)}>{body}</Link>;
             })}
           </div>
           <div className="px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"><UserBox name={name} roles={profile.roles} profile={profile} /></div>
@@ -149,12 +151,13 @@ function SideLink({ item, active, collapsed }: { item: NavItem; active: boolean;
     <>
       <Ico size={22} weight="duotone" color={active ? undefined : item.color} className="shrink-0" />
       {!collapsed && <span className="truncate">{item.label}</span>}
+      <LinkPending className="ml-auto" />
     </>
   );
   // ลิงก์ไปอีกระบบ: <a> ธรรมดา แท็บเดิม
   if (item.external) return <a href={item.href} title={collapsed ? item.label : undefined} className={cls}>{body}</a>;
   return (
-    <Link href={item.href} aria-current={active ? "page" : undefined} title={collapsed ? item.label : undefined} className={cls}>
+    <Link href={item.href} prefetch={false} aria-current={active ? "page" : undefined} title={collapsed ? item.label : undefined} className={cls}>
       {body}
     </Link>
   );

@@ -40,9 +40,11 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims ตรวจลายเซ็น JWT ในเครื่องด้วยกุญแจสาธารณะของโปรเจกต์ (ES256 · แคชไว้ 10 นาที) ไม่ต้องถาม Supabase Auth ทุกคำขอ
+  // เดิม getUser ยิงไป Supabase ทุกคำขอ รวม prefetch (~ครึ่งหนึ่งของคำขอทั้งหมด) · token หมดอายุจะต่ออายุให้เหมือนเดิม
+  // ถ้าโปรเจกต์ยังใช้คีย์แบบ HS256 ไลบรารีจะถาม Supabase แทนเอง (ผลเหมือน getUser)
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
 
   if (!user && !PUBLIC_PATHS.some((p) => path.startsWith(p))) {
     // API ของสารบรรณ (fetch จากเบราว์เซอร์) ตอบ 401 JSON แทนหน้าเข้าสู่ระบบแบบ HTML
